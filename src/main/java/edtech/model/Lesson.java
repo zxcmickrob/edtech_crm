@@ -55,4 +55,21 @@ public class Lesson {
 
     public Long getPayoutId() { return payoutId; }
     public void setPayoutId(Long payoutId) { this.payoutId = payoutId; }
+
+    private String studentName;
+    private String studentGrade;
+    private BigDecimal studentRate;
+    private String tutorName;
+
+    public String getStudentName() { return studentName; }
+    public void setStudentName(String studentName) { this.studentName = studentName; }
+
+    public String getStudentGrade() { return studentGrade; }
+    public void setStudentGrade(String studentGrade) { this.studentGrade = studentGrade; }
+
+    public BigDecimal getStudentRate() { return studentRate; }
+    public void setStudentRate(BigDecimal studentRate) { this.studentRate = studentRate; }
+
+    public String getTutorName() { return tutorName; }
+    public void setTutorName(String tutorName) { this.tutorName = tutorName; }
 }
