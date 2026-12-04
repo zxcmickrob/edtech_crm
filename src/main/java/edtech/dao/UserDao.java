@@ -75,6 +75,47 @@ public class UserDao {
         return user;
     }
 
+    public List<User> findAll() throws SQLException {
+        String sql = "SELECT * FROM users ORDER BY role, full_name";
+        List<User> list = new ArrayList<>();
+        try (Connection conn = DbConfig.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql);
+             ResultSet rs = ps.executeQuery()) {
+            while (rs.next()) {
+                list.add(mapRow(rs));
+            }
+        }
+        return list;
+    }
+
+    public void update(User user) throws SQLException {
+        boolean changePass = user.getPasswordHash() != null;
+        String sql = changePass
+                ? "UPDATE users SET full_name = ?, specialization = ?, password_hash = ? WHERE id = ?"
+                : "UPDATE users SET full_name = ?, specialization = ? WHERE id = ?";
+        try (Connection conn = DbConfig.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, user.getFullName());
+            ps.setString(2, user.getSpecialization());
+            if (changePass) {
+                ps.setString(3, user.getPasswordHash());
+                ps.setLong(4, user.getId());
+            } else {
+                ps.setLong(3, user.getId());
+            }
+            ps.executeUpdate();
+        }
+    }
+
+    public boolean delete(Long id) throws SQLException {
+        String sql = "DELETE FROM users WHERE id = ?";
+        try (Connection conn = DbConfig.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setLong(1, id);
+            return ps.executeUpdate() > 0;
+        }
+    }
+
     private User mapRow(ResultSet rs) throws SQLException {
         User u = new User();
         u.setId(rs.getLong("id"));
