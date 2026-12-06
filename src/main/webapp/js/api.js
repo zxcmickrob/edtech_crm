@@ -1,4 +1,3 @@
-// Автоопределение префикса (работает и на "/", и на "/edtech_crm")
 const BASE_PATH = window.location.pathname.replace(/\/(index\.html)?$/, '');
 
 const api = {

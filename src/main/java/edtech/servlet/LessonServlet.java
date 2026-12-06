@@ -69,7 +69,7 @@ public class LessonServlet extends HttpServlet {
                 return;
             }
 
-            // POST /api/lessons — создание разового или пробного занятия
+            // POST /api/lessons (создание разового или пробного занятия)
             @SuppressWarnings("unchecked")
             Map<String, Object> body = JsonUtil.read(req, Map.class);
             Long studentId = ((Number) body.get("studentId")).longValue();

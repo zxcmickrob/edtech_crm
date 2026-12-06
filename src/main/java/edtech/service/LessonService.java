@@ -47,7 +47,7 @@ public class LessonService {
         schedule.setEndTime(end);
         scheduleDao.create(schedule);
 
-        // Генерируем плановые занятия на 1 год вперёд (52 недели) в одном соединении
+        // Генерируем плановые занятия на год вперёд
         LocalDate firstDate = LocalDate.now()
                 .with(TemporalAdjusters.nextOrSame(DayOfWeek.of(dayOfWeek)));
         BigDecimal price = calcAmount(student.getStudentRate(), start, end);
@@ -112,7 +112,7 @@ public class LessonService {
         l.setPriceTotal(isTrial ? BigDecimal.ZERO : calcAmount(student.getStudentRate(), start, end));
         l.setTutorShare(isTrial ? BigDecimal.ZERO : calcAmount(student.getTutorRate(), start, end));
 
-        // Если пробное ставится в свободное окно — бронируем окно и создаём урок в одной транзакции
+        // Если занятие ставится в свободное окно, бронируем слот и создаём урок в одной транзакции
         if (availabilitySlotId != null) {
             Availability slot = availabilityDao.findById(availabilitySlotId);
             if (slot == null || slot.isBooked()) {
@@ -129,7 +129,7 @@ public class LessonService {
             try (Connection conn = DbConfig.getConnection()) {
                 conn.setAutoCommit(false);
                 try {
-                    // Оставляем свободными неиспользованные части длинного окна (до и после пробного)
+                    // Оставляем свободными части длинного окна (до и после пробного)
                     if (slot.getStartTime().isBefore(start)) {
                         Availability before = new Availability();
                         before.setTutorId(slot.getTutorId());
@@ -196,6 +196,9 @@ public class LessonService {
         if (!"PLANNED".equals(existing.getStatus())) {
             throw new IllegalArgumentException("Статус можно изменить только у запланированного занятия");
         }
+        if ("TRIAL".equals(existing.getLessonType()) && "COMPLETED".equals(status)) {
+            throw new IllegalArgumentException("Итог пробного занятия отмечается через согласие или отказ");
+        }
         lessonDao.updateStatus(lessonId, status);
         return lessonDao.findById(lessonId);
     }
@@ -209,9 +212,15 @@ public class LessonService {
             throw new IllegalArgumentException("Пробное занятие уже обработано");
         }
         if ("REJECTED".equalsIgnoreCase(decision)) {
-            // Удаляем карточку ученика (занятие удалится каскадно через ON DELETE CASCADE)
-            studentDao.delete(lesson.getStudentId());
-            // Если дата ещё не прошла — возвращаем свободное окно репетитору
+            Student student = studentDao.findById(lesson.getStudentId());
+            if (student != null && "TRIAL".equals(student.getStatus())) {
+                // Удаляем карточку пробного ученика
+                studentDao.delete(lesson.getStudentId());
+            } else {
+                // Постоянного ученика не удаляем, отменяем только само пробное занятие
+                lessonDao.updateStatus(lessonId, "CANCELLED");
+            }
+            // Если дата ещё не прошла, возвращаем свободное окно репетитору
             if (!lesson.getLessonDate().isBefore(LocalDate.now())) {
                 availabilityDao.unbookMatchingSlot(
                         lesson.getTutorId(), lesson.getLessonDate(), lesson.getStartTime(), lesson.getEndTime());

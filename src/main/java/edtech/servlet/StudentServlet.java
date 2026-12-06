@@ -56,8 +56,13 @@ public class StudentServlet extends HttpServlet {
             }
             if (current.getRole() == Role.MANAGER) {
                 s.setManagerId(current.getId());
+                s.setStatus("TRIAL");
             } else if (current.getRole() == Role.TUTOR) {
                 s.setTutorId(current.getId());
+            }
+            if (s.getTutorId() == null) {
+                JsonUtil.writeError(resp, HttpServletResponse.SC_BAD_REQUEST, "Выберите преподавателя");
+                return;
             }
             if (s.getStatus() == null || s.getStatus().isBlank()) {
                 s.setStatus("ACTIVE");
@@ -109,7 +114,9 @@ public class StudentServlet extends HttpServlet {
                 JsonUtil.writeError(resp, HttpServletResponse.SC_BAD_REQUEST, "Некорректные ставки: ставка репетитора не может превышать цену для ученика");
                 return;
             }
-            if (incoming.getStatus() == null) incoming.setStatus(existing.getStatus());
+            if (current.getRole() == Role.MANAGER || incoming.getStatus() == null) {
+                incoming.setStatus(existing.getStatus());
+            }
             if (incoming.getTutorId() == null) incoming.setTutorId(existing.getTutorId());
             studentDao.update(incoming);
             JsonUtil.write(resp, HttpServletResponse.SC_OK, studentDao.findById(id));

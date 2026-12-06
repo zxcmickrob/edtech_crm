@@ -49,7 +49,7 @@ async function renderTutors() {
 }
 
 function openUserFormModal(user = null) {
-    const isEdit = Boolean(user);
+    const isEdit = user !== null;
     const fullName = user ? (user.fullName || '') : '';
     const spec = user ? (user.specialization || '') : '';
 

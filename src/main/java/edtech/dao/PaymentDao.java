@@ -92,7 +92,7 @@ public class PaymentDao {
     public Map<String, Object> getDirectorStats(LocalDate from, LocalDate to) throws SQLException {
         Map<String, Object> stats = new LinkedHashMap<>();
         try (Connection conn = DbConfig.getConnection()) {
-            // 1. Сумма и количество на проверке + количество подтверждённых
+            // Сумма и количество платежей на проверке и подтверждённых
             String sqlPay = """
                     SELECT
                       COALESCE(SUM(CASE WHEN status = 'PENDING' THEN amount ELSE 0 END), 0) AS pending_total,
@@ -108,7 +108,7 @@ public class PaymentDao {
                 stats.put("confirmedCount", rs.getInt("confirmed_count"));
             }
 
-            // 2. Подтверждённая выручка и чистая прибыль за неделю
+            // Подтверждённая выручка и чистая прибыль за выбранную неделю
             String sqlWeek = """
                     SELECT
                       COALESCE(SUM(price_total), 0) AS confirmed_week,

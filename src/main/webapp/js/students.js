@@ -171,7 +171,7 @@ function openStudentDetailModal(student, slots) {
 // Форма создания и редактирования карточки ученика
 function openStudentFormModal(student = null) {
     const role = appState.user.role;
-    const isEdit = Boolean(student);
+    const isEdit = student !== null;
 
     // Репетитор при редактировании меняет только комментарий
     if (isEdit && role === 'TUTOR') {
@@ -192,6 +192,11 @@ function openStudentFormModal(student = null) {
             closeModal();
             renderStudents();
         };
+        return;
+    }
+
+    if (role !== 'TUTOR' && appState.tutors.length === 0) {
+        alert('Сначала добавьте хотя бы одного преподавателя в разделе «Преподаватели».');
         return;
     }
 
@@ -243,10 +248,15 @@ function openStudentFormModal(student = null) {
                     <input type="text" id="st-contact" placeholder="Елена Владимировна (мама)" value="${escapeHtml(stContact)}">
                 </label>
                 <label class="form-group">Статус:
-                    <select id="st-status">
-                        <option value="ACTIVE" ${defaultStatus === 'ACTIVE' ? 'selected' : ''}>Постоянный</option>
-                        <option value="TRIAL" ${defaultStatus === 'TRIAL' ? 'selected' : ''}>Пробный</option>
-                    </select>
+                    ${role === 'MANAGER' ? `
+                        <input type="text" value="Пробный" disabled>
+                        <input type="hidden" id="st-status" value="${defaultStatus}">
+                    ` : `
+                        <select id="st-status">
+                            <option value="ACTIVE" ${defaultStatus === 'ACTIVE' ? 'selected' : ''}>Постоянный</option>
+                            <option value="TRIAL" ${defaultStatus === 'TRIAL' ? 'selected' : ''}>Пробный</option>
+                        </select>
+                    `}
                 </label>
             </div>
 
@@ -321,6 +331,7 @@ function openStudentFormModal(student = null) {
         if (canInlineSchedule && document.getElementById('st-status').value === 'ACTIVE') {
             const rows = document.querySelectorAll('#st-schedule-rows .schedule-slot-row');
             for (const row of rows) {
+                const dayOfWeek = Number(row.querySelector('.slot-day').value);
                 const startTime = row.querySelector('.slot-start').value;
                 const endTime = row.querySelector('.slot-end').value;
                 if (startTime >= endTime) {
@@ -328,11 +339,15 @@ function openStudentFormModal(student = null) {
                     errBox.classList.remove('hidden');
                     return;
                 }
-                inlineSlots.push({
-                    dayOfWeek: Number(row.querySelector('.slot-day').value),
-                    startTime,
-                    endTime
-                });
+                const overlap = inlineSlots.some(s =>
+                    s.dayOfWeek === dayOfWeek && s.startTime < endTime && s.endTime > startTime
+                );
+                if (overlap) {
+                    errBox.textContent = 'Слоты постоянного расписания пересекаются между собой';
+                    errBox.classList.remove('hidden');
+                    return;
+                }
+                inlineSlots.push({ dayOfWeek, startTime, endTime });
             }
         }
 
@@ -354,13 +369,24 @@ function openStudentFormModal(student = null) {
                 await api.put(`/api/students/${student.id}`, payload);
             } else {
                 const created = await api.post('/api/students', payload);
+                const schedErrors = [];
                 for (const slot of inlineSlots) {
-                    await api.post('/api/schedules', {
-                        studentId: created.id,
-                        dayOfWeek: slot.dayOfWeek,
-                        startTime: slot.startTime,
-                        endTime: slot.endTime
-                    });
+                    try {
+                        await api.post('/api/schedules', {
+                            studentId: created.id,
+                            dayOfWeek: slot.dayOfWeek,
+                            startTime: slot.startTime,
+                            endTime: slot.endTime
+                        });
+                    } catch (slotErr) {
+                        schedErrors.push(`${DAY_NAMES[slot.dayOfWeek]} ${slot.startTime}-${slot.endTime}: ${slotErr.message}`);
+                    }
+                }
+                if (schedErrors.length > 0) {
+                    closeModal();
+                    renderStudents();
+                    alert('Карточка ученика создана, но часть слотов не добавилась:\n' + schedErrors.join('\n'));
+                    return;
                 }
             }
             closeModal();

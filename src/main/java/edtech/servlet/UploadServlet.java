@@ -26,7 +26,6 @@ public class UploadServlet extends HttpServlet {
             resp.sendError(HttpServletResponse.SC_NOT_FOUND);
             return;
         }
-        // Берём только имя файла (защита от ../../)
         String fileName = Paths.get(pathInfo.substring(1)).getFileName().toString();
         Path file = PaymentServlet.UPLOAD_DIR.resolve(fileName);
         if (!Files.exists(file)) {

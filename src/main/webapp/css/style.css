@@ -89,7 +89,7 @@ body {
 }
 .btn-danger:hover { background: #DDA0A0; }
 
-/* Крупные акцентные кнопки в модалках (Отменить / Проведено / Удалить) */
+/* Крупные акцентные кнопки (Отменить / Проведено / Удалить) */
 .btn-modal-green {
     background: #4E9A59;
     border-color: #387841;
@@ -196,7 +196,7 @@ body {
     text-align: center;
 }
 
-/* Статус-бейджи */
+/* Статусы */
 .badge {
     display: inline-block;
     padding: 4px 10px;
@@ -755,7 +755,7 @@ body {
     white-space: nowrap;
 }
 
-/* Внутренние элементы модального окна ученика */
+/* Внутренние элементы окна ученика */
 .modal-rates-grid {
     display: grid;
     grid-template-columns: 1fr 1fr;
@@ -969,7 +969,7 @@ body {
     overflow-y: auto;
 }
 
-/* Внутренние блоки модалок (как на скринах 1–3) */
+/* Внутренние блоки */
 .modal-info-card {
     background: var(--surface);
     border: 1.5px solid var(--border);
@@ -1014,7 +1014,7 @@ body {
     margin-bottom: 11px;
 }
 
-/* Строка переноса в одну линию: Дата | С | До | Перенести */
+/* Строка переноса */
 .reschedule-row {
     display: grid;
     grid-template-columns: 1.35fr 0.85fr 0.85fr auto;
@@ -1297,7 +1297,7 @@ body {
         color: var(--primary);
     }
 
-    /* Нижний мобильный таб-бар с иконками */
+    /* Нижний мобильный бар с иконками */
     .sidebar-nav {
         position: fixed;
         bottom: 0;
@@ -1359,7 +1359,7 @@ body {
 }
 
 @media (max-width: 768px) {
-    /* Вместо широкой сетки показываем удобное расписание по дням */
+    /* Удобное расписание по дням */
     .calendar-grid {
         display: none;
     }
@@ -1384,7 +1384,7 @@ body {
         font-size: 12px;
     }
 
-    /* Превращаем таблицы в вертикальные карточки без горизонтального скролла */
+    /* Превращаем таблицы в вертикальные карточки */
     .table-card {
         border: none;
         background: transparent;

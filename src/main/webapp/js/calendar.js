@@ -6,7 +6,7 @@ const calState = {
 
 const START_HOUR = 8;
 const END_HOUR = 22;
-const HOUR_HEIGHT = 86; // высота одного часа в пикселях (совпадает с --hour-height в CSS)
+const HOUR_HEIGHT = 86;
 
 const STATUS_LABELS = {
     PLANNED: 'План',
@@ -24,7 +24,7 @@ function shortTime(t) {
     return String(t).slice(0, 5);
 }
 
-// Подбираем цвет и подпись бейджа для карточки занятия
+// Цвет и подпись для карточки занятия
 function getLessonBadge(lesson) {
     const isTrial = lesson.lessonType === 'TRIAL';
     if (isTrial) {
@@ -158,7 +158,7 @@ async function renderCalendar() {
     const tutorNameById = {};
     (appState.tutors || []).forEach(t => { tutorNameById[t.id] = t.fullName; });
 
-    // Свободные окна (+ Свободно)
+    // Свободные окна
     slots.forEach(slot => {
         const col = content.querySelector(`.cal-day-col[data-date="${slot.slotDate}"]`);
         if (!col) return;
@@ -188,7 +188,7 @@ async function renderCalendar() {
         col.appendChild(el);
     });
 
-    // Группировка занятий по дням с раскладкой пересекающихся карточек рядом
+    // Группировка занятий по дням
     const lessonsByDay = {};
     lessons.forEach(l => {
         if (!lessonsByDay[l.lessonDate]) lessonsByDay[l.lessonDate] = [];
@@ -245,7 +245,7 @@ async function renderCalendar() {
         });
     }
 
-    // Мобильное расписание по дням (отображается при ширине <= 768px)
+    // Мобильное расписание по дням
     renderMobileSchedule(
         document.getElementById('mobile-schedule'),
         days, todayStr, lessons, slots, role, showTutorOnCard, tutorNameById
@@ -354,7 +354,7 @@ function renderMobileSchedule(container, days, todayStr, lessons, slots, role, s
     });
 }
 
-// Модалка клика по карточке занятия
+// Клик по карточке занятия
 function openLessonModal(lesson) {
     const dateObj = new Date(lesson.lessonDate + 'T00:00:00');
     const titleDate = `${dateObj.getDate()} ${MONTH_NAMES_GEN[dateObj.getMonth()]}`;
@@ -362,7 +362,7 @@ function openLessonModal(lesson) {
     const role = appState.user.role;
     const studentTitle = `${escapeHtml(lesson.studentName)}${lesson.studentGrade ? ' (' + escapeHtml(lesson.studentGrade) + ')' : ''}`;
 
-    // 1. Пробное занятие в планах -> Согласие / Отказ
+    // Пробное занятие в планах: согласие или отказ
     if (isTrial && lesson.status === 'PLANNED') {
         openModal(`Пробное занятие: ${lesson.studentName} (${titleDate})`, `
             <div class="modal-info-card">
@@ -414,13 +414,13 @@ function openLessonModal(lesson) {
         return;
     }
 
-    // 2. Проведённое занятие -> прикрепление чека
+    // Проведённое занятие: прикрепление чека
     if (!isTrial && lesson.status === 'COMPLETED' && role !== 'MANAGER') {
         openReceiptModal(lesson, titleDate);
         return;
     }
 
-    // 3. Обычное занятие в планах -> перенос / отмена / проведено
+    // Обычное занятие в планах: перенос, отмена или отметка о проведении
     if (!isTrial && lesson.status === 'PLANNED' && role !== 'MANAGER') {
         openModal(`Занятие: ${lesson.studentName} (${titleDate})`, `
             <div class="modal-info-card">
@@ -495,7 +495,7 @@ function openLessonModal(lesson) {
         return;
     }
 
-    // 4. Просмотр оплаченного или отменённого занятия
+    // Просмотр уже оплаченного или отменённого занятия
     openModal(`Занятие: ${lesson.studentName} (${titleDate})`, `
         <div class="modal-info-card">
             <div class="modal-info-head">
@@ -509,7 +509,7 @@ function openLessonModal(lesson) {
     `);
 }
 
-// Модалка прикрепления файла чека об оплате
+// Прикрепление файла чека об оплате
 function openReceiptModal(lesson, titleDate) {
     const alreadyPending = lesson.paymentStatus === 'PENDING';
     const wasRejected = lesson.paymentStatus === 'REJECTED';
@@ -576,7 +576,7 @@ function openReceiptModal(lesson, titleDate) {
     }
 }
 
-// Модалка "+ Добавить занятие" / "+ Назначить пробное"
+// Добавить занятие / Назначить пробное
 async function openAddLessonModal(opts = {}) {
     const query = opts.tutorId ? `?tutorId=${opts.tutorId}` : '';
     const students = await api.get('/api/students' + query);
@@ -641,9 +641,13 @@ async function openAddLessonModal(opts = {}) {
     };
 }
 
-// Модалка "+ Свободное окно"
+// Свободное окно
 function openFreeSlotModal() {
     const isDir = appState.user.role === 'DIRECTOR';
+    if (isDir && appState.tutors.length === 0) {
+        alert('Сначала добавьте хотя бы одного преподавателя в разделе «Преподаватели».');
+        return;
+    }
     openModal('+ Добавить свободное окно', `
         <form id="slot-form">
             ${isDir ? `
@@ -690,7 +694,7 @@ function openFreeSlotModal() {
     };
 }
 
-// Модалка переноса / удаления свободного окна
+// Перенос / удаление свободного окна
 function openEditFreeSlotModal(slot) {
     const isDir = appState.user.role === 'DIRECTOR';
     openModal('Свободное окно', `

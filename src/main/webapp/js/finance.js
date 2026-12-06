@@ -9,7 +9,7 @@ function formatDateRu(iso) {
     return d.toLocaleDateString('ru-RU');
 }
 
-// 1. Вкладка «Доход» для репетитора
+// Вкладка "Доход" для репетитора
 async function renderIncome() {
     document.getElementById('page-title').textContent = 'Мои доходы';
 
@@ -78,7 +78,7 @@ async function renderIncome() {
     document.getElementById('inc-today').onclick = () => { financeState.incomeWeekStart = getMonday(new Date()); renderIncome(); };
 }
 
-// 2. Вкладка «Статистика / Подтверждение платежей» для директора
+// Вкладка "Подтверждение платежей" для директора
 async function renderPayments() {
     document.getElementById('page-title').textContent = 'Подтверждение платежей';
 
@@ -198,7 +198,7 @@ async function renderPayments() {
     });
 }
 
-// 3. Вкладка «Зарплаты» для директора
+// Вкладка "Зарплаты" для директора
 async function renderSalaries() {
     document.getElementById('page-title').textContent = 'Зарплаты преподавателей';
 

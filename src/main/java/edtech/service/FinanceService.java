@@ -17,7 +17,7 @@ public class FinanceService {
     private final PaymentDao paymentDao = new PaymentDao();
     private final PayoutDao payoutDao = new PayoutDao();
 
-    // Транзакция 1: подтверждение чека -> платёж CONFIRMED и занятие PAID
+    // Подтверждение чека и смена статуса занятия на PAID
     public void confirmPayment(Long paymentId) throws SQLException {
         Payment p = paymentDao.findById(paymentId);
         if (p == null) {
@@ -57,7 +57,7 @@ public class FinanceService {
         }
     }
 
-    // Транзакция 2: выплата зарплаты -> запись в payouts + обнуление счётчика через payout_id
+    // Выплата зарплаты
     public Payout paySalary(Long tutorId, Long directorId) throws SQLException {
         try (Connection conn = DbConfig.getConnection()) {
             conn.setAutoCommit(false);

@@ -9,7 +9,7 @@ import java.util.*;
 
 public class PayoutDao {
 
-    // Список всех репетиторов с суммой к выплате (вкладка "Зарплаты" директора)
+    // Список всех репетиторов с суммой к выплате
     public List<Map<String, Object>> getPendingSalaries() throws SQLException {
         String sql = """
                 SELECT u.id AS tutor_id, u.full_name, u.specialization,
@@ -39,7 +39,7 @@ public class PayoutDao {
         return list;
     }
 
-    // История выплат (для директора — все, для репетитора — только его)
+    // История выплат
     public List<Map<String, Object>> findHistory(Long tutorId) throws SQLException {
         StringBuilder sql = new StringBuilder("""
                 SELECT p.*, u.full_name AS tutor_name, u.specialization
