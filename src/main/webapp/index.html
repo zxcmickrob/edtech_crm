@@ -2,8 +2,88 @@
 <html lang="ru">
 <head>
     <meta charset="UTF-8">
-    <title>EdTech</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>EdTech — Учёт занятий и зарплат</title>
+    <link rel="stylesheet" href="css/style.css?v=8">
 </head>
 <body>
+
+<!-- Экран авторизации -->
+<section id="login-screen" class="login-screen hidden">
+    <p class="login-subtitle-top">Вход в информационную систему учебного центра</p>
+    <div class="login-card">
+        <div class="login-logo">
+            <img src="img/logo-dark.svg" alt="EdTech">
+            <h1>EdTech</h1>
+        </div>
+
+        <form id="login-form">
+            <label class="form-group">Логин:
+                <input type="text" id="login-input" placeholder="Введите логин" required>
+            </label>
+            <label class="form-group">Пароль:
+                <input type="password" id="password-input" placeholder="Введите пароль" required>
+            </label>
+            <div id="login-error" class="error-box hidden"></div>
+            <button type="submit" class="btn btn-primary btn-full">Войти в систему</button>
+        </form>
+
+        <div class="login-hint">
+            Тестовые аккаунты: <code>director / director123</code> · <code>tutor / tutor123</code> · <code>manager / manager123</code>
+        </div>
+    </div>
+</section>
+
+<!-- Основной интерфейс -->
+<div id="app-shell" class="app-shell hidden">
+    <aside class="sidebar">
+        <div class="sidebar-header">
+            <div class="brand">
+                <img src="img/logo-light.svg" alt="EdTech">
+                <span>EdTech</span>
+            </div>
+        </div>
+
+        <nav id="sidebar-nav" class="sidebar-nav"></nav>
+
+        <div class="sidebar-footer">
+            <div class="user-badge">
+                <div id="user-avatar" class="avatar">П</div>
+                <div>
+                    <div id="user-name" class="user-name">Пользователь</div>
+                    <div id="user-role" class="user-role">Роль</div>
+                </div>
+            </div>
+            <button id="logout-btn" class="btn btn-outline btn-full" type="button">← Выйти из аккаунта</button>
+        </div>
+    </aside>
+
+    <div class="main-area">
+        <header class="topbar">
+            <h1 id="page-title" class="page-title">Расписание занятий</h1>
+            <div id="topbar-actions" class="topbar-actions"></div>
+        </header>
+        <main id="main-content" class="main-content"></main>
+    </div>
+</div>
+
+<!-- Модальное окно -->
+<div id="modal-overlay" class="modal-overlay hidden">
+    <div class="modal-box">
+        <div class="modal-header">
+            <h2 id="modal-title">Заголовок</h2>
+            <button id="modal-close" class="modal-close" type="button" title="Закрыть">✕</button>
+        </div>
+        <div id="modal-body" class="modal-body"></div>
+    </div>
+</div>
+
+<script src="js/api.js?v=7"></script>
+<script src="js/icons.js?v=7"></script>
+<script src="js/app.js?v=7"></script>
+<script src="js/calendar.js?v=7"></script>
+<script src="js/students.js?v=7"></script>
+<script src="js/tutors.js?v=7"></script>
+<script src="js/finance.js?v=7"></script>
 </body>
 </html>
