@@ -27,6 +27,10 @@ public class UserServlet extends HttpServlet {
             return;
         }
         try {
+            if (current.getRole() == Role.MANAGER) {
+                JsonUtil.write(resp, HttpServletResponse.SC_OK, userDao.findByRole(Role.TUTOR));
+                return;
+            }
             String roleParam = req.getParameter("role");
             List<User> users = (roleParam != null && !roleParam.isBlank())
                     ? userDao.findByRole(Role.valueOf(roleParam.toUpperCase()))
@@ -47,10 +51,18 @@ public class UserServlet extends HttpServlet {
         try {
             @SuppressWarnings("unchecked")
             Map<String, String> body = JsonUtil.read(req, Map.class);
+            String login = body.get("login");
+            String password = body.get("password");
+            String fullName = body.get("fullName");
+            if (login == null || login.isBlank() || password == null || password.isBlank()
+                    || fullName == null || fullName.isBlank()) {
+                JsonUtil.writeError(resp, HttpServletResponse.SC_BAD_REQUEST, "Заполните логин, пароль и ФИО");
+                return;
+            }
             User u = new User();
-            u.setLogin(body.get("login"));
-            u.setPasswordHash(PasswordUtil.hash(body.get("password")));
-            u.setFullName(body.get("fullName"));
+            u.setLogin(login.trim());
+            u.setPasswordHash(PasswordUtil.hash(password));
+            u.setFullName(fullName.trim());
             u.setRole(Role.valueOf(body.getOrDefault("role", "TUTOR").toUpperCase()));
             u.setSpecialization(body.get("specialization"));
 

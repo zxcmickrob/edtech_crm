@@ -35,6 +35,9 @@ public class LessonService {
         if (student == null) {
             throw new IllegalArgumentException("Ученик не найден");
         }
+        if (scheduleDao.hasOverlap(student.getTutorId(), dayOfWeek, start, end)) {
+            throw new IllegalArgumentException("На этот день и время у репетитора уже задано постоянное расписание");
+        }
 
         Schedule schedule = new Schedule();
         schedule.setStudentId(studentId);
@@ -44,27 +47,36 @@ public class LessonService {
         schedule.setEndTime(end);
         scheduleDao.create(schedule);
 
-        // Генерируем плановые занятия на 8 недель вперёд
+        // Генерируем плановые занятия на 1 год вперёд (52 недели) в одном соединении
         LocalDate firstDate = LocalDate.now()
                 .with(TemporalAdjusters.nextOrSame(DayOfWeek.of(dayOfWeek)));
         BigDecimal price = calcAmount(student.getStudentRate(), start, end);
         BigDecimal share = calcAmount(student.getTutorRate(), start, end);
 
-        for (int week = 0; week < 8; week++) {
-            LocalDate date = firstDate.plusWeeks(week);
-            if (!lessonDao.hasOverlap(student.getTutorId(), date, start, end, null)) {
-                Lesson l = new Lesson();
-                l.setStudentId(studentId);
-                l.setTutorId(student.getTutorId());
-                l.setScheduleId(schedule.getId());
-                l.setLessonDate(date);
-                l.setStartTime(start);
-                l.setEndTime(end);
-                l.setLessonType("REGULAR");
-                l.setStatus("PLANNED");
-                l.setPriceTotal(price);
-                l.setTutorShare(share);
-                lessonDao.create(l);
+        try (Connection conn = DbConfig.getConnection()) {
+            conn.setAutoCommit(false);
+            try {
+                for (int week = 0; week < 52; week++) {
+                    LocalDate date = firstDate.plusWeeks(week);
+                    if (!lessonDao.hasOverlap(student.getTutorId(), date, start, end, null)) {
+                        Lesson l = new Lesson();
+                        l.setStudentId(studentId);
+                        l.setTutorId(student.getTutorId());
+                        l.setScheduleId(schedule.getId());
+                        l.setLessonDate(date);
+                        l.setStartTime(start);
+                        l.setEndTime(end);
+                        l.setLessonType("REGULAR");
+                        l.setStatus("PLANNED");
+                        l.setPriceTotal(price);
+                        l.setTutorShare(share);
+                        lessonDao.create(conn, l);
+                    }
+                }
+                conn.commit();
+            } catch (Exception e) {
+                conn.rollback();
+                throw e;
             }
         }
         return schedule;
@@ -106,10 +118,35 @@ public class LessonService {
             if (slot == null || slot.isBooked()) {
                 throw new IllegalArgumentException("Свободное окно уже занято или не найдено");
             }
+            if (!slot.getTutorId().equals(student.getTutorId())) {
+                throw new IllegalArgumentException("Выбранный ученик закреплён за другим репетитором");
+            }
+            if (!slot.getSlotDate().equals(date)
+                    || start.isBefore(slot.getStartTime())
+                    || end.isAfter(slot.getEndTime())) {
+                throw new IllegalArgumentException("Дата и время занятия должны входить в выбранное свободное окно");
+            }
             try (Connection conn = DbConfig.getConnection()) {
                 conn.setAutoCommit(false);
                 try {
-                    availabilityDao.markBooked(conn, availabilitySlotId, true);
+                    // Оставляем свободными неиспользованные части длинного окна (до и после пробного)
+                    if (slot.getStartTime().isBefore(start)) {
+                        Availability before = new Availability();
+                        before.setTutorId(slot.getTutorId());
+                        before.setSlotDate(slot.getSlotDate());
+                        before.setStartTime(slot.getStartTime());
+                        before.setEndTime(start);
+                        availabilityDao.create(conn, before);
+                    }
+                    if (end.isBefore(slot.getEndTime())) {
+                        Availability after = new Availability();
+                        after.setTutorId(slot.getTutorId());
+                        after.setSlotDate(slot.getSlotDate());
+                        after.setStartTime(end);
+                        after.setEndTime(slot.getEndTime());
+                        availabilityDao.create(conn, after);
+                    }
+                    availabilityDao.bookSlot(conn, availabilitySlotId, start, end);
                     lessonDao.create(conn, l);
                     conn.commit();
                 } catch (Exception e) {
@@ -132,6 +169,9 @@ public class LessonService {
         if (existing == null) {
             throw new IllegalArgumentException("Занятие не найдено");
         }
+        if (!"PLANNED".equals(existing.getStatus())) {
+            throw new IllegalArgumentException("Переносить можно только запланированное занятие");
+        }
         if (lessonDao.hasOverlap(existing.getTutorId(), newDate, newStart, newEnd, lessonId)) {
             throw new IllegalArgumentException("На выбранное время уже есть другое занятие");
         }
@@ -153,6 +193,9 @@ public class LessonService {
         if (existing == null) {
             throw new IllegalArgumentException("Занятие не найдено");
         }
+        if (!"PLANNED".equals(existing.getStatus())) {
+            throw new IllegalArgumentException("Статус можно изменить только у запланированного занятия");
+        }
         lessonDao.updateStatus(lessonId, status);
         return lessonDao.findById(lessonId);
     }
@@ -162,9 +205,17 @@ public class LessonService {
         if (lesson == null || !"TRIAL".equals(lesson.getLessonType())) {
             throw new IllegalArgumentException("Пробное занятие не найдено");
         }
+        if (!"PLANNED".equals(lesson.getStatus())) {
+            throw new IllegalArgumentException("Пробное занятие уже обработано");
+        }
         if ("REJECTED".equalsIgnoreCase(decision)) {
             // Удаляем карточку ученика (занятие удалится каскадно через ON DELETE CASCADE)
             studentDao.delete(lesson.getStudentId());
+            // Если дата ещё не прошла — возвращаем свободное окно репетитору
+            if (!lesson.getLessonDate().isBefore(LocalDate.now())) {
+                availabilityDao.unbookMatchingSlot(
+                        lesson.getTutorId(), lesson.getLessonDate(), lesson.getStartTime(), lesson.getEndTime());
+            }
             return "REJECTED";
         } else if ("ACCEPTED".equalsIgnoreCase(decision)) {
             studentDao.updateStatus(lesson.getStudentId(), "ACTIVE");

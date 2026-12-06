@@ -11,6 +11,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
 import java.io.IOException;
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
 
@@ -43,6 +44,16 @@ public class StudentServlet extends HttpServlet {
         User current = (User) req.getSession(false).getAttribute("user");
         try {
             Student s = JsonUtil.read(req, Student.class);
+            if (s.getFullName() == null || s.getFullName().isBlank()) {
+                JsonUtil.writeError(resp, HttpServletResponse.SC_BAD_REQUEST, "Укажите имя ученика");
+                return;
+            }
+            if (s.getStudentRate() == null || s.getStudentRate().compareTo(BigDecimal.ZERO) <= 0
+                    || s.getTutorRate() == null || s.getTutorRate().compareTo(BigDecimal.ZERO) < 0
+                    || s.getTutorRate().compareTo(s.getStudentRate()) > 0) {
+                JsonUtil.writeError(resp, HttpServletResponse.SC_BAD_REQUEST, "Некорректные ставки: ставка репетитора не может превышать цену для ученика");
+                return;
+            }
             if (current.getRole() == Role.MANAGER) {
                 s.setManagerId(current.getId());
             } else if (current.getRole() == Role.TUTOR) {
@@ -92,6 +103,12 @@ public class StudentServlet extends HttpServlet {
             }
 
             incoming.setId(id);
+            if (incoming.getStudentRate() == null || incoming.getStudentRate().compareTo(BigDecimal.ZERO) <= 0
+                    || incoming.getTutorRate() == null || incoming.getTutorRate().compareTo(BigDecimal.ZERO) < 0
+                    || incoming.getTutorRate().compareTo(incoming.getStudentRate()) > 0) {
+                JsonUtil.writeError(resp, HttpServletResponse.SC_BAD_REQUEST, "Некорректные ставки: ставка репетитора не может превышать цену для ученика");
+                return;
+            }
             if (incoming.getStatus() == null) incoming.setStatus(existing.getStatus());
             if (incoming.getTutorId() == null) incoming.setTutorId(existing.getTutorId());
             studentDao.update(incoming);

@@ -4,10 +4,29 @@ import edtech.config.DbConfig;
 import edtech.model.Schedule;
 
 import java.sql.*;
+import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.List;
 
 public class ScheduleDao {
+
+    public boolean hasOverlap(Long tutorId, int dayOfWeek, LocalTime start, LocalTime end) throws SQLException {
+        String sql = """
+                SELECT COUNT(*) FROM schedules
+                WHERE tutor_id = ? AND day_of_week = ? AND is_active = TRUE
+                  AND start_time < ? AND end_time > ?
+                """;
+        try (Connection conn = DbConfig.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setLong(1, tutorId);
+            ps.setInt(2, dayOfWeek);
+            ps.setTime(3, Time.valueOf(end));
+            ps.setTime(4, Time.valueOf(start));
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() && rs.getInt(1) > 0;
+            }
+        }
+    }
 
     public List<Schedule> findAll(Long studentId, Long tutorId) throws SQLException {
         StringBuilder sql = new StringBuilder("SELECT * FROM schedules WHERE is_active = TRUE");

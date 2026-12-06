@@ -60,6 +60,7 @@ public class Lesson {
     private String studentGrade;
     private BigDecimal studentRate;
     private String tutorName;
+    private String paymentStatus;
 
     public String getStudentName() { return studentName; }
     public void setStudentName(String studentName) { this.studentName = studentName; }
@@ -72,4 +73,7 @@ public class Lesson {
 
     public String getTutorName() { return tutorName; }
     public void setTutorName(String tutorName) { this.tutorName = tutorName; }
+
+    public String getPaymentStatus() { return paymentStatus; }
+    public void setPaymentStatus(String paymentStatus) { this.paymentStatus = paymentStatus; }
 }

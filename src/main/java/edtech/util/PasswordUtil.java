@@ -8,6 +8,13 @@ public class PasswordUtil {
     }
 
     public static boolean check(String plainPassword, String hash) {
-        return plainPassword != null && hash != null && BCrypt.checkpw(plainPassword, hash);
+        if (plainPassword == null || hash == null || hash.isBlank()) {
+            return false;
+        }
+        try {
+            return BCrypt.checkpw(plainPassword, hash);
+        } catch (IllegalArgumentException e) {
+            return false;
+        }
     }
 }

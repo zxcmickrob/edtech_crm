@@ -14,7 +14,8 @@ public class LessonDao {
 
     private static final String BASE_SELECT = """
             SELECT l.*, s.full_name AS student_name, s.grade AS student_grade,
-                   s.student_rate AS student_rate, u.full_name AS tutor_name
+                   s.student_rate AS student_rate, u.full_name AS tutor_name,
+                   (SELECT p.status FROM payments p WHERE p.lesson_id = l.id ORDER BY p.id DESC LIMIT 1) AS payment_status
             FROM lessons l
             JOIN students s ON l.student_id = s.id
             JOIN users u ON l.tutor_id = u.id
@@ -174,6 +175,7 @@ public class LessonDao {
         l.setStudentGrade(rs.getString("student_grade"));
         l.setStudentRate(rs.getBigDecimal("student_rate"));
         l.setTutorName(rs.getString("tutor_name"));
+        l.setPaymentStatus(rs.getString("payment_status"));
         return l;
     }
 }
