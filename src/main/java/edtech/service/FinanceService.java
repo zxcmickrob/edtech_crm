@@ -23,12 +23,17 @@ public class FinanceService {
         if (p == null) {
             throw new IllegalArgumentException("Платёж не найден");
         }
+        if (!"PENDING".equals(p.getStatus())) {
+            throw new IllegalArgumentException("Платёж уже обработан");
+        }
         try (Connection conn = DbConfig.getConnection()) {
             conn.setAutoCommit(false);
             try {
                 paymentDao.updateStatus(conn, paymentId, "CONFIRMED");
-                try (PreparedStatement ps = conn.prepareStatement("UPDATE lessons SET status = 'PAID' WHERE id = ?")) {
-                    ps.setLong(1, p.getLessonId());
+                try (PreparedStatement ps = conn.prepareStatement(
+                        "UPDATE lessons SET status = 'PAID', price_total = ? WHERE id = ?")) {
+                    ps.setBigDecimal(1, p.getAmount());
+                    ps.setLong(2, p.getLessonId());
                     ps.executeUpdate();
                 }
                 conn.commit();
@@ -43,6 +48,9 @@ public class FinanceService {
         Payment p = paymentDao.findById(paymentId);
         if (p == null) {
             throw new IllegalArgumentException("Платёж не найден");
+        }
+        if (!"PENDING".equals(p.getStatus())) {
+            throw new IllegalArgumentException("Платёж уже обработан");
         }
         try (Connection conn = DbConfig.getConnection()) {
             paymentDao.updateStatus(conn, paymentId, "REJECTED");

@@ -28,6 +28,10 @@ public class FinanceServlet extends HttpServlet {
 
         try {
             if ("/income".equals(path)) {
+                if (current.getRole() != Role.TUTOR) {
+                    JsonUtil.writeError(resp, HttpServletResponse.SC_FORBIDDEN, "Раздел доходов доступен только преподавателям");
+                    return;
+                }
                 LocalDate from = req.getParameter("from") != null
                         ? LocalDate.parse(req.getParameter("from"))
                         : LocalDate.now().with(DayOfWeek.MONDAY);

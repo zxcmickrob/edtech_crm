@@ -129,6 +129,17 @@ public class PaymentDao {
         return stats;
     }
 
+    public boolean hasActivePayment(Long lessonId) throws SQLException {
+        String sql = "SELECT COUNT(*) FROM payments WHERE lesson_id = ? AND status IN ('PENDING', 'CONFIRMED')";
+        try (Connection conn = DbConfig.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setLong(1, lessonId);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() && rs.getInt(1) > 0;
+            }
+        }
+    }
+
     public void updateStatus(Connection conn, Long paymentId, String status) throws SQLException {
         String sql = "UPDATE payments SET status = ? WHERE id = ?";
         try (PreparedStatement ps = conn.prepareStatement(sql)) {

@@ -1,6 +1,8 @@
 package edtech.servlet;
 
+import edtech.dao.LessonDao;
 import edtech.dao.PaymentDao;
+import edtech.model.Lesson;
 import edtech.model.Payment;
 import edtech.model.Role;
 import edtech.model.User;
@@ -22,14 +24,17 @@ import java.nio.file.StandardCopyOption;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 @WebServlet("/api/payments/*")
 @MultipartConfig(maxFileSize = 5 * 1024 * 1024, maxRequestSize = 6 * 1024 * 1024)
 public class PaymentServlet extends HttpServlet {
     public static final Path UPLOAD_DIR = Paths.get(System.getProperty("user.home"), "edtech_uploads");
+    private static final Set<String> ALLOWED_EXT = Set.of(".jpg", ".jpeg", ".png", ".webp", ".pdf");
 
     private final PaymentDao paymentDao = new PaymentDao();
+    private final LessonDao lessonDao = new LessonDao();
     private final FinanceService financeService = new FinanceService();
 
     @Override
@@ -59,9 +64,40 @@ public class PaymentServlet extends HttpServlet {
 
     @Override
     protected void doPost(HttpServletRequest req, HttpServletResponse resp) throws IOException {
+        User current = (User) req.getSession(false).getAttribute("user");
+        if (current.getRole() == Role.MANAGER) {
+            JsonUtil.writeError(resp, HttpServletResponse.SC_FORBIDDEN, "Менеджер не загружает чеки");
+            return;
+        }
         try {
             Long lessonId = Long.parseLong(req.getParameter("lessonId"));
             BigDecimal amount = new BigDecimal(req.getParameter("amount"));
+            if (amount.compareTo(BigDecimal.ZERO) <= 0) {
+                JsonUtil.writeError(resp, HttpServletResponse.SC_BAD_REQUEST, "Сумма должна быть больше 0");
+                return;
+            }
+            Lesson lesson = lessonDao.findById(lessonId);
+            if (lesson == null) {
+                JsonUtil.writeError(resp, HttpServletResponse.SC_NOT_FOUND, "Занятие не найдено");
+                return;
+            }
+            if (current.getRole() == Role.TUTOR && !current.getId().equals(lesson.getTutorId())) {
+                JsonUtil.writeError(resp, HttpServletResponse.SC_FORBIDDEN, "Чужое занятие");
+                return;
+            }
+            if ("TRIAL".equals(lesson.getLessonType())) {
+                JsonUtil.writeError(resp, HttpServletResponse.SC_BAD_REQUEST, "Пробное занятие бесплатное — чек не требуется");
+                return;
+            }
+            if (!"COMPLETED".equals(lesson.getStatus())) {
+                JsonUtil.writeError(resp, HttpServletResponse.SC_BAD_REQUEST, "Чек можно прикрепить только к проведённому занятию");
+                return;
+            }
+            if (paymentDao.hasActivePayment(lessonId)) {
+                JsonUtil.writeError(resp, HttpServletResponse.SC_CONFLICT, "Чек по этому занятию уже отправлен или подтверждён");
+                return;
+            }
+
             Part filePart = req.getPart("file");
             if (filePart == null || filePart.getSize() == 0) {
                 JsonUtil.writeError(resp, HttpServletResponse.SC_BAD_REQUEST, "Прикрепите файл чека");
@@ -69,7 +105,11 @@ public class PaymentServlet extends HttpServlet {
             }
 
             String original = Paths.get(filePart.getSubmittedFileName()).getFileName().toString();
-            String ext = original.contains(".") ? original.substring(original.lastIndexOf(".")) : ".jpg";
+            String ext = original.contains(".") ? original.substring(original.lastIndexOf(".")).toLowerCase() : ".jpg";
+            if (!ALLOWED_EXT.contains(ext)) {
+                JsonUtil.writeError(resp, HttpServletResponse.SC_BAD_REQUEST, "Допустимые форматы чека: JPG, PNG, WEBP, PDF");
+                return;
+            }
             String fileName = UUID.randomUUID() + ext;
 
             Files.createDirectories(UPLOAD_DIR);

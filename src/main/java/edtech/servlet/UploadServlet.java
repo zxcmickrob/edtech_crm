@@ -1,5 +1,7 @@
 package edtech.servlet;
 
+import edtech.model.Role;
+import edtech.model.User;
 import jakarta.servlet.annotation.WebServlet;
 import jakarta.servlet.http.HttpServlet;
 import jakarta.servlet.http.HttpServletRequest;
@@ -14,6 +16,11 @@ import java.nio.file.Paths;
 public class UploadServlet extends HttpServlet {
     @Override
     protected void doGet(HttpServletRequest req, HttpServletResponse resp) throws IOException {
+        User current = (User) req.getSession(false).getAttribute("user");
+        if (current.getRole() == Role.MANAGER) {
+            resp.sendError(HttpServletResponse.SC_FORBIDDEN);
+            return;
+        }
         String pathInfo = req.getPathInfo();
         if (pathInfo == null || pathInfo.length() <= 1) {
             resp.sendError(HttpServletResponse.SC_NOT_FOUND);
