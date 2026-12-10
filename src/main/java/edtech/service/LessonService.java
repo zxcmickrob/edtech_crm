@@ -45,9 +45,8 @@ public class LessonService {
         schedule.setDayOfWeek(dayOfWeek);
         schedule.setStartTime(start);
         schedule.setEndTime(end);
-        scheduleDao.create(schedule);
 
-        // Генерируем плановые занятия на год вперёд
+        // Сохраняем шаблон и генерируем плановые занятия на год вперёд в одной транзакции
         LocalDate firstDate = LocalDate.now()
                 .with(TemporalAdjusters.nextOrSame(DayOfWeek.of(dayOfWeek)));
         BigDecimal price = calcAmount(student.getStudentRate(), start, end);
@@ -56,9 +55,10 @@ public class LessonService {
         try (Connection conn = DbConfig.getConnection()) {
             conn.setAutoCommit(false);
             try {
+                scheduleDao.create(conn, schedule);
                 for (int week = 0; week < 52; week++) {
                     LocalDate date = firstDate.plusWeeks(week);
-                    if (!lessonDao.hasOverlap(student.getTutorId(), date, start, end, null)) {
+                    if (!lessonDao.hasOverlap(conn, student.getTutorId(), date, start, end, null)) {
                         Lesson l = new Lesson();
                         l.setStudentId(studentId);
                         l.setTutorId(student.getTutorId());

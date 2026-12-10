@@ -627,8 +627,6 @@ body {
 /* Пунктирное свободное окно */
 .free-slot {
     position: absolute;
-    left: 4px;
-    right: 4px;
     z-index: 1;
     border: 2px dashed var(--primary);
     border-radius: 10px;
@@ -641,6 +639,7 @@ body {
     justify-content: center;
     text-align: center;
     padding: 4px 6px;
+    overflow: hidden;
     cursor: pointer;
     transition: background 0.15s;
 }

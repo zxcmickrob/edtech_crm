@@ -22,7 +22,7 @@ public class AuthFilter implements Filter {
         resp.setCharacterEncoding("UTF-8");
 
         String path = req.getRequestURI().substring(req.getContextPath().length());
-        if (path.equals("/api/health") || path.equals("/api/auth/login")) {
+        if (path.equals("/api/auth/login")) {
             chain.doFilter(req, resp);
             return;
         }

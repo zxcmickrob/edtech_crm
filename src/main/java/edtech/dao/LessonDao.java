@@ -57,7 +57,7 @@ public class LessonDao {
         }
     }
 
-    public boolean hasOverlap(Long tutorId, LocalDate date, LocalTime start, LocalTime end, Long excludeId)
+    public boolean hasOverlap(Connection conn, Long tutorId, LocalDate date, LocalTime start, LocalTime end, Long excludeId)
             throws SQLException {
         StringBuilder sql = new StringBuilder("""
                 SELECT COUNT(*) FROM lessons
@@ -67,8 +67,7 @@ public class LessonDao {
         if (excludeId != null) {
             sql.append(" AND id != ?");
         }
-        try (Connection conn = DbConfig.getConnection();
-             PreparedStatement ps = conn.prepareStatement(sql.toString())) {
+        try (PreparedStatement ps = conn.prepareStatement(sql.toString())) {
             ps.setLong(1, tutorId);
             ps.setDate(2, Date.valueOf(date));
             ps.setTime(3, Time.valueOf(end));
@@ -79,6 +78,13 @@ public class LessonDao {
             try (ResultSet rs = ps.executeQuery()) {
                 return rs.next() && rs.getInt(1) > 0;
             }
+        }
+    }
+
+    public boolean hasOverlap(Long tutorId, LocalDate date, LocalTime start, LocalTime end, Long excludeId)
+            throws SQLException {
+        try (Connection conn = DbConfig.getConnection()) {
+            return hasOverlap(conn, tutorId, date, start, end, excludeId);
         }
     }
 

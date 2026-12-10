@@ -5,7 +5,7 @@ COLLATE utf8mb4_unicode_ci;
 USE edtech_crm;
 
 -- 1. Пользователи
-CREATE TABLE users (
+CREATE TABLE IF NOT EXISTS users (
     id BIGINT AUTO_INCREMENT PRIMARY KEY,
 login VARCHAR(100) NOT NULL UNIQUE,
 password_hash VARCHAR(255) NOT NULL,
@@ -15,7 +15,7 @@ specialization VARCHAR(100) NULL
 );
 
 -- 2. Ученики
-CREATE TABLE students (
+CREATE TABLE IF NOT EXISTS students (
     id BIGINT AUTO_INCREMENT PRIMARY KEY,
     full_name VARCHAR(150) NOT NULL,
 grade VARCHAR(100) NULL,
@@ -33,7 +33,7 @@ CONSTRAINT fk_students_manager FOREIGN KEY (manager_id) REFERENCES users(id) ON 
 );
 
 -- 3. Расписания
-CREATE TABLE schedules (
+CREATE TABLE IF NOT EXISTS schedules (
     id BIGINT AUTO_INCREMENT PRIMARY KEY,
 student_id BIGINT NOT NULL,
 tutor_id BIGINT NOT NULL,
@@ -46,7 +46,7 @@ CONSTRAINT fk_schedules_tutor FOREIGN KEY (tutor_id) REFERENCES users(id)
 );
 
 -- 4. Свободные окна
-CREATE TABLE availability (
+CREATE TABLE IF NOT EXISTS availability (
     id BIGINT AUTO_INCREMENT PRIMARY KEY,
 tutor_id BIGINT NOT NULL,
 slot_date DATE NOT NULL,
@@ -58,7 +58,7 @@ INDEX idx_availability_tutor_date (tutor_id, slot_date)
 );
 
 -- 5. История выплат
-CREATE TABLE payouts (
+CREATE TABLE IF NOT EXISTS payouts (
     id BIGINT AUTO_INCREMENT PRIMARY KEY,
 tutor_id BIGINT NOT NULL,
 director_id BIGINT NOT NULL,
@@ -70,7 +70,7 @@ CONSTRAINT fk_payouts_director FOREIGN KEY (director_id) REFERENCES users(id)
 );
 
 -- 6. Занятия
-CREATE TABLE lessons (
+CREATE TABLE IF NOT EXISTS lessons (
     id BIGINT AUTO_INCREMENT PRIMARY KEY,
     student_id BIGINT NOT NULL,
 tutor_id BIGINT NOT NULL,
@@ -92,7 +92,7 @@ INDEX idx_lessons_payout (tutor_id, status, payout_id)
 );
 
 -- 7. Чеки об оплате
-CREATE TABLE payments (
+CREATE TABLE IF NOT EXISTS payments (
 id BIGINT AUTO_INCREMENT PRIMARY KEY,
 lesson_id BIGINT NOT NULL,
 amount DECIMAL(10, 2) NOT NULL,

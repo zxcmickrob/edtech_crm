@@ -67,10 +67,9 @@ public class ScheduleDao {
         }
     }
 
-    public Schedule create(Schedule s) throws SQLException {
+    public Schedule create(Connection conn, Schedule s) throws SQLException {
         String sql = "INSERT INTO schedules (student_id, tutor_id, day_of_week, start_time, end_time, is_active) VALUES (?, ?, ?, ?, ?, TRUE)";
-        try (Connection conn = DbConfig.getConnection();
-             PreparedStatement ps = conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
+        try (PreparedStatement ps = conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
             ps.setLong(1, s.getStudentId());
             ps.setLong(2, s.getTutorId());
             ps.setInt(3, s.getDayOfWeek());
@@ -85,6 +84,12 @@ public class ScheduleDao {
         }
         s.setActive(true);
         return s;
+    }
+
+    public Schedule create(Schedule s) throws SQLException {
+        try (Connection conn = DbConfig.getConnection()) {
+            return create(conn, s);
+        }
     }
 
     public boolean delete(Long id) throws SQLException {

@@ -100,15 +100,6 @@ public class AvailabilityDao {
         }
     }
 
-    public void markBooked(Connection conn, Long id, boolean booked) throws SQLException {
-        String sql = "UPDATE availability SET is_booked = ? WHERE id = ?";
-        try (PreparedStatement ps = conn.prepareStatement(sql)) {
-            ps.setBoolean(1, booked);
-            ps.setLong(2, id);
-            ps.executeUpdate();
-        }
-    }
-
     public void bookSlot(Connection conn, Long id, LocalTime start, LocalTime end) throws SQLException {
         String sql = "UPDATE availability SET start_time = ?, end_time = ?, is_booked = TRUE WHERE id = ?";
         try (PreparedStatement ps = conn.prepareStatement(sql)) {

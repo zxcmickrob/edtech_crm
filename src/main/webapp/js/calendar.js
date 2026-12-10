@@ -158,90 +158,119 @@ async function renderCalendar() {
     const tutorNameById = {};
     (appState.tutors || []).forEach(t => { tutorNameById[t.id] = t.fullName; });
 
-    // Свободные окна
+    // Объединяем занятия и свободные окна по дням для общей раскладки по дорожкам
+    const eventsByDay = {};
     slots.forEach(slot => {
-        const col = content.querySelector(`.cal-day-col[data-date="${slot.slotDate}"]`);
-        if (!col) return;
-        const top = Math.max(0, (timeToMinutes(slot.startTime) - START_HOUR * 60) * HOUR_HEIGHT / 60);
-        const height = Math.max(46, (timeToMinutes(slot.endTime) - timeToMinutes(slot.startTime)) * HOUR_HEIGHT / 60);
-        const el = document.createElement('div');
-        el.className = 'free-slot';
-        el.style.top = `${top}px`;
-        el.style.height = `${height}px`;
-        const tLabel = showTutorOnCard && tutorNameById[slot.tutorId] ? ` (${tutorNameById[slot.tutorId]})` : '';
-        el.textContent = `+ Свободно${tLabel}`;
-        el.title = `${shortTime(slot.startTime)}–${shortTime(slot.endTime)}${tLabel}`;
-        el.onclick = () => {
-            if (role === 'MANAGER') {
-                openAddLessonModal({
-                    forceTrial: true,
-                    lessonDate: slot.slotDate,
-                    startTime: shortTime(slot.startTime),
-                    endTime: shortTime(slot.endTime),
-                    availabilitySlotId: slot.id,
-                    tutorId: slot.tutorId
-                });
-            } else {
-                openEditFreeSlotModal(slot);
-            }
-        };
-        col.appendChild(el);
+        if (!eventsByDay[slot.slotDate]) eventsByDay[slot.slotDate] = [];
+        eventsByDay[slot.slotDate].push({
+            kind: 'slot',
+            data: slot,
+            start: timeToMinutes(slot.startTime),
+            end: timeToMinutes(slot.endTime)
+        });
     });
-
-    // Группировка занятий по дням
-    const lessonsByDay = {};
     lessons.forEach(l => {
-        if (!lessonsByDay[l.lessonDate]) lessonsByDay[l.lessonDate] = [];
-        lessonsByDay[l.lessonDate].push(l);
+        if (!eventsByDay[l.lessonDate]) eventsByDay[l.lessonDate] = [];
+        eventsByDay[l.lessonDate].push({
+            kind: 'lesson',
+            data: l,
+            start: timeToMinutes(l.startTime),
+            end: timeToMinutes(l.endTime)
+        });
     });
 
-    for (const dateKey in lessonsByDay) {
-        const dayLessons = lessonsByDay[dateKey];
+    for (const dateKey in eventsByDay) {
+        const dayEvents = eventsByDay[dateKey];
         const col = content.querySelector(`.cal-day-col[data-date="${dateKey}"]`);
         if (!col) continue;
 
-        dayLessons.sort((a, b) => timeToMinutes(a.startTime) - timeToMinutes(b.startTime));
-        const placed = [];
-        dayLessons.forEach(l => {
-            const s = timeToMinutes(l.startTime);
-            const e = timeToMinutes(l.endTime);
-            let lane = 0;
-            while (placed.some(p => p.lane === lane && p.start < e && p.end > s)) {
-                lane++;
-            }
-            placed.push({ lesson: l, start: s, end: e, lane });
-        });
+        dayEvents.sort((a, b) => a.start - b.start || a.end - b.end);
 
-        placed.forEach(item => {
-            const concurrent = placed.filter(p => p.start < item.end && p.end > item.start);
+        // Разбиваем пересекающиеся события на кластеры
+        const clusters = [];
+        let currentCluster = [];
+        let clusterEnd = -1;
+        dayEvents.forEach(ev => {
+            if (currentCluster.length > 0 && ev.start >= clusterEnd) {
+                clusters.push(currentCluster);
+                currentCluster = [];
+                clusterEnd = -1;
+            }
+            currentCluster.push(ev);
+            if (ev.end > clusterEnd) clusterEnd = ev.end;
+        });
+        if (currentCluster.length > 0) clusters.push(currentCluster);
+
+        clusters.forEach(cluster => {
+            const placed = [];
             let maxLane = 0;
-            concurrent.forEach(p => { if (p.lane > maxLane) maxLane = p.lane; });
+            cluster.forEach(ev => {
+                let lane = 0;
+                while (placed.some(p => p.lane === lane && p.start < ev.end && p.end > ev.start)) {
+                    lane++;
+                }
+                if (lane > maxLane) maxLane = lane;
+                placed.push({ ...ev, lane });
+            });
+
             const totalLanes = maxLane + 1;
             const widthPct = 100 / totalLanes;
-            const leftPct = item.lane * widthPct;
 
-            const lesson = item.lesson;
-            const top = Math.max(0, (item.start - START_HOUR * 60) * HOUR_HEIGHT / 60);
-            const height = Math.max(76, (item.end - item.start) * HOUR_HEIGHT / 60);
-            const isTrial = lesson.lessonType === 'TRIAL';
-            const badge = getLessonBadge(lesson);
+            placed.forEach(item => {
+                const leftPct = item.lane * widthPct;
+                const top = Math.max(0, (item.start - START_HOUR * 60) * HOUR_HEIGHT / 60);
 
-            const card = document.createElement('div');
-            card.className = `lesson-card status-${lesson.status} ${isTrial ? 'type-TRIAL' : ''}`;
-            card.style.top = `${top}px`;
-            card.style.height = `${height}px`;
-            card.style.left = `calc(${leftPct}% + 3px)`;
-            card.style.width = `calc(${widthPct}% - 6px)`;
-            card.innerHTML = `
-                <div class="lesson-time">${shortTime(lesson.startTime)} - ${shortTime(lesson.endTime)}${showTutorOnCard ? ' · ' + escapeHtml(lesson.tutorName) : ''}</div>
-                <div class="lesson-student">${escapeHtml(lesson.studentName)}${lesson.studentGrade ? ' (' + escapeHtml(lesson.studentGrade) + ')' : ''}</div>
-                <div class="lesson-footer">
-                    <span class="badge ${badge.cls}">${badge.text}</span>
-                    <span>${isTrial ? '0 р.' : formatMoney(lesson.priceTotal)}</span>
-                </div>
-            `;
-            card.onclick = () => openLessonModal(lesson);
-            col.appendChild(card);
+                if (item.kind === 'slot') {
+                    const slot = item.data;
+                    const height = Math.max(46, (item.end - item.start) * HOUR_HEIGHT / 60);
+                    const el = document.createElement('div');
+                    el.className = 'free-slot';
+                    el.style.top = `${top}px`;
+                    el.style.height = `${height}px`;
+                    el.style.left = `calc(${leftPct}% + 3px)`;
+                    el.style.width = `calc(${widthPct}% - 6px)`;
+                    const tLabel = showTutorOnCard && tutorNameById[slot.tutorId] ? ` (${tutorNameById[slot.tutorId]})` : '';
+                    el.textContent = `+ Свободно${tLabel}`;
+                    el.title = `${shortTime(slot.startTime)}–${shortTime(slot.endTime)}${tLabel}`;
+                    el.onclick = () => {
+                        if (role === 'MANAGER') {
+                            openAddLessonModal({
+                                forceTrial: true,
+                                lessonDate: slot.slotDate,
+                                startTime: shortTime(slot.startTime),
+                                endTime: shortTime(slot.endTime),
+                                availabilitySlotId: slot.id,
+                                tutorId: slot.tutorId
+                            });
+                        } else {
+                            openEditFreeSlotModal(slot);
+                        }
+                    };
+                    col.appendChild(el);
+                } else {
+                    const lesson = item.data;
+                    const height = Math.max(76, (item.end - item.start) * HOUR_HEIGHT / 60);
+                    const isTrial = lesson.lessonType === 'TRIAL';
+                    const badge = getLessonBadge(lesson);
+
+                    const card = document.createElement('div');
+                    card.className = `lesson-card status-${lesson.status} ${isTrial ? 'type-TRIAL' : ''}`;
+                    card.style.top = `${top}px`;
+                    card.style.height = `${height}px`;
+                    card.style.left = `calc(${leftPct}% + 3px)`;
+                    card.style.width = `calc(${widthPct}% - 6px)`;
+                    card.innerHTML = `
+                        <div class="lesson-time">${shortTime(lesson.startTime)} - ${shortTime(lesson.endTime)}${showTutorOnCard ? ' · ' + escapeHtml(lesson.tutorName) : ''}</div>
+                        <div class="lesson-student">${escapeHtml(lesson.studentName)}${lesson.studentGrade ? ' (' + escapeHtml(lesson.studentGrade) + ')' : ''}</div>
+                        <div class="lesson-footer">
+                            <span class="badge ${badge.cls}">${badge.text}</span>
+                            <span>${isTrial ? '0 р.' : formatMoney(lesson.priceTotal)}</span>
+                        </div>
+                    `;
+                    card.onclick = () => openLessonModal(lesson);
+                    col.appendChild(card);
+                }
+            });
         });
     }
 
