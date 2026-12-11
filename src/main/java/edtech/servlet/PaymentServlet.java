@@ -86,7 +86,7 @@ public class PaymentServlet extends HttpServlet {
                 return;
             }
             if ("TRIAL".equals(lesson.getLessonType())) {
-                JsonUtil.writeError(resp, HttpServletResponse.SC_BAD_REQUEST, "Пробное занятие бесплатное — чек не требуется");
+                JsonUtil.writeError(resp, HttpServletResponse.SC_BAD_REQUEST, "Пробное занятие бесплатное – чек не требуется");
                 return;
             }
             if (!"COMPLETED".equals(lesson.getStatus())) {

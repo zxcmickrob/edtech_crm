@@ -96,6 +96,9 @@ function openStudentDetailModal(student, slots) {
     const isTrial = student.status === 'TRIAL';
     const tutor = (appState.tutors || []).find(t => Number(t.id) === Number(student.tutorId));
 
+    const canEditSchedule = !isTrial && role !== 'MANAGER';
+    const canDeleteStudent = role !== 'MANAGER' || isTrial;
+
     openModal(`Ученик: ${student.fullName}`, `
         <div class="modal-info-card">
             <div class="modal-info-head">
@@ -103,9 +106,9 @@ function openStudentDetailModal(student, slots) {
                 <span class="badge ${isTrial ? 'badge-TRIAL' : 'badge-PLANNED'}">${isTrial ? 'Пробное' : 'Постоянный'}</span>
             </div>
             ${tutor ? `<div style="margin-bottom:10px;">Преподаватель: <b>${escapeHtml(tutor.fullName)}</b></div>` : ''}
-            <div class="modal-actions-split" style="margin-top:8px;">
-                <button type="button" class="btn btn-primary" id="btn-edit-student">Редактировать</button>
-                <button type="button" class="btn" id="btn-student-schedule">Расписание</button>
+            <div class="${canEditSchedule ? 'modal-actions-split' : ''}" style="margin-top:8px;">
+                <button type="button" class="btn btn-primary ${canEditSchedule ? '' : 'btn-full'}" id="btn-edit-student">Редактировать</button>
+                ${canEditSchedule ? '<button type="button" class="btn" id="btn-student-schedule">Расписание</button>' : ''}
             </div>
         </div>
 
@@ -145,27 +148,27 @@ function openStudentDetailModal(student, slots) {
             <div class="modal-inner-card">${escapeHtml(student.comment || 'Комментариев пока нет')}</div>
         </div>
 
-        <button type="button" class="btn btn-danger-soft btn-full" id="btn-delete-student">Удалить карточку ученика</button>
+        ${canDeleteStudent ? '<button type="button" class="btn btn-danger-soft btn-full" id="btn-delete-student">Удалить карточку ученика</button>' : ''}
     `);
 
     document.getElementById('btn-edit-student').onclick = () => openStudentFormModal(student);
-    document.getElementById('btn-student-schedule').onclick = () => {
-        if (role === 'MANAGER') {
-            alert('Постоянное расписание настраивает репетитор или директор.');
-            return;
-        }
-        openRecurringModal(student.id);
-    };
-    document.getElementById('btn-delete-student').onclick = async () => {
-        if (!confirm(`Удалить карточку ученика «${student.fullName}» и все его занятия?`)) return;
-        try {
-            await api.del(`/api/students/${student.id}`);
-            closeModal();
-            renderStudents();
-        } catch (err) {
-            alert(err.message);
-        }
-    };
+    const schedBtn = document.getElementById('btn-student-schedule');
+    if (schedBtn) {
+        schedBtn.onclick = () => openRecurringModal(student.id);
+    }
+    const delBtn = document.getElementById('btn-delete-student');
+    if (delBtn) {
+        delBtn.onclick = async () => {
+            if (!confirm(`Удалить карточку ученика «${student.fullName}» и все его занятия?`)) return;
+            try {
+                await api.del(`/api/students/${student.id}`);
+                closeModal();
+                renderStudents();
+            } catch (err) {
+                alert(err.message);
+            }
+        };
+    }
 }
 
 // Форма создания и редактирования карточки ученика
@@ -249,7 +252,7 @@ function openStudentFormModal(student = null) {
                 </label>
                 <label class="form-group">Статус:
                     ${role === 'MANAGER' ? `
-                        <input type="text" value="Пробный" disabled>
+                        <input type="text" value="${defaultStatus === 'TRIAL' ? 'Пробный' : 'Постоянный'}" disabled>
                         <input type="hidden" id="st-status" value="${defaultStatus}">
                     ` : `
                         <select id="st-status">

@@ -35,6 +35,9 @@ public class LessonService {
         if (student == null) {
             throw new IllegalArgumentException("Ученик не найден");
         }
+        if (!"ACTIVE".equals(student.getStatus())) {
+            throw new IllegalArgumentException("Постоянное расписание можно настроить только постоянному ученику");
+        }
         if (scheduleDao.hasOverlap(student.getTutorId(), dayOfWeek, start, end)) {
             throw new IllegalArgumentException("На этот день и время у репетитора уже задано постоянное расписание");
         }
@@ -101,6 +104,17 @@ public class LessonService {
         }
 
         boolean isTrial = "TRIAL".equalsIgnoreCase(lessonType);
+        if (isTrial) {
+            if (!"TRIAL".equals(student.getStatus())) {
+                throw new IllegalArgumentException("Пробное занятие можно назначить только ученику в статусе «Пробный»");
+            }
+            if (lessonDao.hasPlannedTrial(studentId)) {
+                throw new IllegalArgumentException("У этого ученика уже назначено пробное занятие");
+            }
+        } else if (!"ACTIVE".equals(student.getStatus())) {
+            throw new IllegalArgumentException("Обычное занятие можно назначить только постоянному ученику");
+        }
+
         Lesson l = new Lesson();
         l.setStudentId(studentId);
         l.setTutorId(student.getTutorId());
@@ -217,7 +231,7 @@ public class LessonService {
                 // Удаляем карточку пробного ученика
                 studentDao.delete(lesson.getStudentId());
             } else {
-                // Постоянного ученика не удаляем, отменяем только само пробное занятие
+                // Страховка: не удаляем карточку, если статус уже сменился на ACTIVE
                 lessonDao.updateStatus(lessonId, "CANCELLED");
             }
             // Если дата ещё не прошла, возвращаем свободное окно репетитору

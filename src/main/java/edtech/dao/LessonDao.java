@@ -88,6 +88,17 @@ public class LessonDao {
         }
     }
 
+    public boolean hasPlannedTrial(Long studentId) throws SQLException {
+        String sql = "SELECT COUNT(*) FROM lessons WHERE student_id = ? AND lesson_type = 'TRIAL' AND status = 'PLANNED'";
+        try (Connection conn = DbConfig.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setLong(1, studentId);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() && rs.getInt(1) > 0;
+            }
+        }
+    }
+
     public Lesson create(Connection conn, Lesson l) throws SQLException {
         String sql = """
                 INSERT INTO lessons

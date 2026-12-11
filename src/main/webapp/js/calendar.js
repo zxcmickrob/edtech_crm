@@ -608,17 +608,30 @@ function openReceiptModal(lesson, titleDate) {
 // Добавить занятие / Назначить пробное
 async function openAddLessonModal(opts = {}) {
     const query = opts.tutorId ? `?tutorId=${opts.tutorId}` : '';
-    const students = await api.get('/api/students' + query);
+    let students = await api.get('/api/students' + query);
+    if (opts.forceTrial) {
+        students = students.filter(s => s.status === 'TRIAL');
+    }
     if (students.length === 0) {
-        alert('Сначала создайте карточку ученика в разделе «Ученики».');
+        alert(opts.forceTrial
+            ? 'Нет учеников в статусе «Пробный». Сначала создайте пробную карточку в разделе «Ученики».'
+            : 'Сначала создайте карточку ученика в разделе «Ученики».');
         return;
     }
+
+    const defaultStudent = (opts.availabilitySlotId && students.find(s => s.status === 'TRIAL')) || students[0];
+    const studentById = {};
+    students.forEach(s => { studentById[s.id] = s; });
 
     openModal(opts.forceTrial ? '+ Назначить пробное занятие' : '+ Добавить занятие', `
         <form id="add-lesson-form">
             <label class="form-group">Ученик:
                 <select id="al-student" required>
-                    ${students.map(s => `<option value="${s.id}">${escapeHtml(s.fullName)}${s.grade ? ' (' + escapeHtml(s.grade) + ')' : ''}</option>`).join('')}
+                    ${students.map(s => `
+                        <option value="${s.id}" ${Number(s.id) === Number(defaultStudent.id) ? 'selected' : ''}>
+                            ${escapeHtml(s.fullName)}${s.grade ? ' (' + escapeHtml(s.grade) + ')' : ''}${s.status === 'TRIAL' ? ' [Пробный]' : ''}
+                        </option>
+                    `).join('')}
                 </select>
             </label>
             <div class="form-row">
@@ -627,10 +640,8 @@ async function openAddLessonModal(opts = {}) {
                 </label>
                 ${!opts.forceTrial ? `
                 <label class="form-group">Тип занятия:
-                    <select id="al-type">
-                        <option value="REGULAR">Обычное</option>
-                        <option value="TRIAL" ${opts.availabilitySlotId ? 'selected' : ''}>Бесплатное пробное</option>
-                    </select>
+                    <input type="text" id="al-type-label" disabled>
+                    <input type="hidden" id="al-type">
                 </label>` : '<div></div>'}
             </div>
             <div class="form-row">
@@ -648,6 +659,20 @@ async function openAddLessonModal(opts = {}) {
             </div>
         </form>
     `);
+
+    if (!opts.forceTrial) {
+        const studentSel = document.getElementById('al-student');
+        const typeInput = document.getElementById('al-type');
+        const typeLabel = document.getElementById('al-type-label');
+        function syncLessonType() {
+            const st = studentById[Number(studentSel.value)];
+            const isTrialStudent = st && st.status === 'TRIAL';
+            typeInput.value = isTrialStudent ? 'TRIAL' : 'REGULAR';
+            typeLabel.value = isTrialStudent ? 'Бесплатное пробное' : 'Обычное';
+        }
+        studentSel.onchange = syncLessonType;
+        syncLessonType();
+    }
 
     document.getElementById('add-lesson-form').onsubmit = async e => {
         e.preventDefault();
@@ -796,12 +821,15 @@ function openEditFreeSlotModal(slot) {
 
 // Модалка настройки постоянного расписания (генерация на год, сохранение по кнопке «Сохранить»)
 async function openRecurringModal(preselectedStudentId = null) {
-    const students = await api.get('/api/students');
+    const allStudents = await api.get('/api/students');
+    const students = allStudents.filter(s => s.status === 'ACTIVE');
     if (students.length === 0) {
-        alert('Нет учеников для настройки расписания.');
+        alert('Нет постоянных учеников для настройки расписания.');
         return;
     }
-    const currentId = preselectedStudentId || students[0].id;
+    const currentId = students.some(s => Number(s.id) === Number(preselectedStudentId))
+        ? preselectedStudentId
+        : students[0].id;
 
     async function loadForStudent(studentId) {
         const initialList = await api.get(`/api/schedules?studentId=${studentId}`);

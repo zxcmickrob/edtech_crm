@@ -147,6 +147,10 @@ public class StudentServlet extends HttpServlet {
                 JsonUtil.writeError(resp, HttpServletResponse.SC_FORBIDDEN, "Чужой ученик");
                 return;
             }
+            if (current.getRole() == Role.MANAGER && !"TRIAL".equals(existing.getStatus())) {
+                JsonUtil.writeError(resp, HttpServletResponse.SC_FORBIDDEN, "Менеджер может удалять только пробных учеников");
+                return;
+            }
             studentDao.delete(id);
             JsonUtil.write(resp, HttpServletResponse.SC_OK, Map.of("status", "deleted"));
         } catch (Exception e) {
