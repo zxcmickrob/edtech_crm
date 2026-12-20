@@ -149,7 +149,10 @@ public class PaymentServlet extends HttpServlet {
             if ("confirm".equals(parts[1])) {
                 financeService.confirmPayment(id);
             } else if ("reject".equals(parts[1])) {
-                financeService.rejectPayment(id);
+                Map<String, Object> body = JsonUtil.readMapOptional(req);
+                Object rawReason = body.get("reason");
+                String reason = rawReason != null ? String.valueOf(rawReason) : null;
+                financeService.rejectPayment(id, reason);
             } else {
                 JsonUtil.writeError(resp, HttpServletResponse.SC_NOT_FOUND, "Неизвестное действие");
                 return;

@@ -3,18 +3,25 @@ package edtech.dao;
 import edtech.config.DbConfig;
 import edtech.model.Payout;
 
+import java.math.BigDecimal;
 import java.sql.*;
+import java.time.DayOfWeek;
 import java.time.LocalDate;
+import java.time.temporal.TemporalAdjusters;
 import java.util.*;
 
 public class PayoutDao {
 
-    // Список всех репетиторов с суммой к выплате
+    // Список всех репетиторов с суммой к выплате и числом невыплаченных занятий с прошлых недель
     public List<Map<String, Object>> getPendingSalaries() throws SQLException {
+        LocalDate currentWeekMonday = LocalDate.now().with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
         String sql = """
                 SELECT u.id AS tutor_id, u.full_name, u.specialization,
                        COUNT(l.id) AS lessons_count,
-                       COALESCE(SUM(l.tutor_share), 0) AS unpaid_amount
+                       COALESCE(SUM(l.tutor_share), 0) AS unpaid_amount,
+                       COALESCE(SUM(CASE WHEN l.id IS NOT NULL AND l.lesson_date < ? THEN 1 ELSE 0 END), 0) AS prev_week_lessons_count,
+                       COALESCE(SUM(CASE WHEN l.id IS NOT NULL AND l.lesson_date < ? THEN l.tutor_share ELSE 0 END), 0) AS prev_week_amount,
+                       MIN(l.lesson_date) AS oldest_lesson_date
                 FROM users u
                 LEFT JOIN lessons l
                   ON l.tutor_id = u.id AND l.status = 'PAID' AND l.payout_id IS NULL
@@ -24,19 +31,94 @@ public class PayoutDao {
                 """;
         List<Map<String, Object>> list = new ArrayList<>();
         try (Connection conn = DbConfig.getConnection();
-             PreparedStatement ps = conn.prepareStatement(sql);
-             ResultSet rs = ps.executeQuery()) {
-            while (rs.next()) {
-                Map<String, Object> row = new LinkedHashMap<>();
-                row.put("tutorId", rs.getLong("tutor_id"));
-                row.put("tutorName", rs.getString("full_name"));
-                row.put("specialization", rs.getString("specialization"));
-                row.put("lessonsCount", rs.getInt("lessons_count"));
-                row.put("unpaidAmount", rs.getBigDecimal("unpaid_amount"));
-                list.add(row);
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            java.sql.Date weekStartDate = java.sql.Date.valueOf(currentWeekMonday);
+            ps.setDate(1, weekStartDate);
+            ps.setDate(2, weekStartDate);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    Map<String, Object> row = new LinkedHashMap<>();
+                    row.put("tutorId", rs.getLong("tutor_id"));
+                    row.put("tutorName", rs.getString("full_name"));
+                    row.put("specialization", rs.getString("specialization"));
+                    row.put("lessonsCount", rs.getInt("lessons_count"));
+                    row.put("unpaidAmount", rs.getBigDecimal("unpaid_amount"));
+                    row.put("prevWeekLessonsCount", rs.getInt("prev_week_lessons_count"));
+                    row.put("prevWeekAmount", rs.getBigDecimal("prev_week_amount"));
+                    java.sql.Date oldest = rs.getDate("oldest_lesson_date");
+                    row.put("oldestLessonDate", oldest != null ? oldest.toLocalDate() : null);
+                    list.add(row);
+                }
             }
         }
         return list;
+    }
+
+    // Уведомление директору о необходимости отметить выплату зарплаты
+    // Срабатывает в воскресенье либо если есть невыплаченные занятия с предыдущей недели (или раньше)
+    public Map<String, Object> getSalaryReminder() throws SQLException {
+        LocalDate today = LocalDate.now();
+        boolean isSunday = today.getDayOfWeek() == DayOfWeek.SUNDAY;
+        LocalDate currentWeekMonday = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
+
+        String sql = """
+                SELECT
+                  COUNT(*) AS unpaid_lessons_count,
+                  COUNT(DISTINCT tutor_id) AS tutors_to_pay_count,
+                  COALESCE(SUM(tutor_share), 0) AS total_unpaid_amount,
+                  COALESCE(SUM(CASE WHEN lesson_date < ? THEN 1 ELSE 0 END), 0) AS prev_week_lessons_count,
+                  COUNT(DISTINCT CASE WHEN lesson_date < ? THEN tutor_id ELSE NULL END) AS tutors_prev_week_count,
+                  COALESCE(SUM(CASE WHEN lesson_date < ? THEN tutor_share ELSE 0 END), 0) AS prev_week_amount,
+                  MIN(lesson_date) AS oldest_lesson_date
+                FROM lessons
+                WHERE status = 'PAID' AND payout_id IS NULL
+                """;
+
+        Map<String, Object> res = new LinkedHashMap<>();
+        try (Connection conn = DbConfig.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            java.sql.Date weekStartDate = java.sql.Date.valueOf(currentWeekMonday);
+            ps.setDate(1, weekStartDate);
+            ps.setDate(2, weekStartDate);
+            ps.setDate(3, weekStartDate);
+            try (ResultSet rs = ps.executeQuery()) {
+                rs.next();
+                int unpaidLessons = rs.getInt("unpaid_lessons_count");
+                int tutorsToPay = rs.getInt("tutors_to_pay_count");
+                BigDecimal totalUnpaid = rs.getBigDecimal("total_unpaid_amount");
+                int prevWeekLessons = rs.getInt("prev_week_lessons_count");
+                int tutorsPrevWeek = rs.getInt("tutors_prev_week_count");
+                BigDecimal prevWeekAmount = rs.getBigDecimal("prev_week_amount");
+                java.sql.Date oldest = rs.getDate("oldest_lesson_date");
+
+                boolean hasPrevWeekUnpaid = prevWeekLessons > 0;
+                boolean shouldNotify = unpaidLessons > 0 && (isSunday || hasPrevWeekUnpaid);
+
+                String reason = null;
+                if (shouldNotify) {
+                    if (isSunday && hasPrevWeekUnpaid) {
+                        reason = "Сегодня воскресенье, а также ожидают выплаты занятия с предыдущей недели";
+                    } else if (hasPrevWeekUnpaid) {
+                        reason = "Ожидают выплаты подтверждённые занятия с предыдущей недели";
+                    } else {
+                        reason = "Сегодня воскресенье — не забудьте отметить выплату зарплаты преподавателям";
+                    }
+                }
+
+                res.put("shouldNotify", shouldNotify);
+                res.put("isSunday", isSunday);
+                res.put("hasPrevWeekUnpaid", hasPrevWeekUnpaid);
+                res.put("tutorsToPayCount", tutorsToPay);
+                res.put("tutorsPrevWeekCount", tutorsPrevWeek);
+                res.put("unpaidLessonsCount", unpaidLessons);
+                res.put("prevWeekLessonsCount", prevWeekLessons);
+                res.put("totalUnpaidAmount", totalUnpaid);
+                res.put("prevWeekAmount", prevWeekAmount);
+                res.put("oldestLessonDate", oldest != null ? oldest.toLocalDate() : null);
+                res.put("reason", reason);
+            }
+        }
+        return res;
     }
 
     // История выплат

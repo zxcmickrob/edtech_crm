@@ -50,8 +50,7 @@ public class LessonService {
         schedule.setEndTime(end);
 
         // Сохраняем шаблон и генерируем плановые занятия на год вперёд в одной транзакции
-        LocalDate firstDate = LocalDate.now()
-                .with(TemporalAdjusters.nextOrSame(DayOfWeek.of(dayOfWeek)));
+        LocalDate firstDate = LocalDate.now().with(TemporalAdjusters.nextOrSame(DayOfWeek.of(dayOfWeek)));
         BigDecimal price = calcAmount(student.getStudentRate(), start, end);
         BigDecimal share = calcAmount(student.getTutorRate(), start, end);
 

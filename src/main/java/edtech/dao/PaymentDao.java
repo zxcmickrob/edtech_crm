@@ -41,6 +41,7 @@ public class PaymentDao {
                 p.setAmount(rs.getBigDecimal("amount"));
                 p.setReceiptPath(rs.getString("receipt_path"));
                 p.setStatus(rs.getString("status"));
+                p.setRejectReason(rs.getString("reject_reason"));
                 Timestamp ts = rs.getTimestamp("uploaded_at");
                 if (ts != null) p.setUploadedAt(ts.toLocalDateTime());
                 return p;
@@ -80,6 +81,7 @@ public class PaymentDao {
                     row.put("amount", rs.getBigDecimal("amount"));
                     row.put("receiptPath", rs.getString("receipt_path"));
                     row.put("status", rs.getString("status"));
+                    row.put("rejectReason", rs.getString("reject_reason"));
                     Timestamp ts = rs.getTimestamp("uploaded_at");
                     row.put("uploadedAt", ts != null ? ts.toLocalDateTime() : null);
                     list.add(row);
@@ -140,11 +142,59 @@ public class PaymentDao {
         }
     }
 
+    public List<Map<String, Object>> findActiveRejectedByTutor(Long tutorId) throws SQLException {
+        String sql = """
+                SELECT p.id, p.lesson_id, p.amount, p.reject_reason, p.uploaded_at,
+                       l.lesson_date, l.start_time, l.end_time,
+                       s.full_name AS student_name, s.grade AS student_grade
+                FROM payments p
+                JOIN lessons l ON p.lesson_id = l.id
+                JOIN students s ON l.student_id = s.id
+                WHERE l.tutor_id = ?
+                  AND l.status = 'COMPLETED'
+                  AND p.status = 'REJECTED'
+                  AND p.id = (SELECT MAX(p2.id) FROM payments p2 WHERE p2.lesson_id = l.id)
+                ORDER BY l.lesson_date DESC, p.id DESC
+                """;
+        List<Map<String, Object>> list = new ArrayList<>();
+        try (Connection conn = DbConfig.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setLong(1, tutorId);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    Map<String, Object> row = new LinkedHashMap<>();
+                    row.put("id", rs.getLong("id"));
+                    row.put("lessonId", rs.getLong("lesson_id"));
+                    row.put("lessonDate", rs.getDate("lesson_date").toLocalDate());
+                    row.put("startTime", rs.getTime("start_time").toLocalTime());
+                    row.put("endTime", rs.getTime("end_time").toLocalTime());
+                    row.put("studentName", rs.getString("student_name"));
+                    row.put("studentGrade", rs.getString("student_grade"));
+                    row.put("amount", rs.getBigDecimal("amount"));
+                    row.put("rejectReason", rs.getString("reject_reason"));
+                    Timestamp ts = rs.getTimestamp("uploaded_at");
+                    row.put("uploadedAt", ts != null ? ts.toLocalDateTime() : null);
+                    list.add(row);
+                }
+            }
+        }
+        return list;
+    }
+
     public void updateStatus(Connection conn, Long paymentId, String status) throws SQLException {
-        String sql = "UPDATE payments SET status = ? WHERE id = ?";
+        updateStatus(conn, paymentId, status, null);
+    }
+
+    public void updateStatus(Connection conn, Long paymentId, String status, String rejectReason) throws SQLException {
+        String sql = "UPDATE payments SET status = ?, reject_reason = ? WHERE id = ?";
         try (PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setString(1, status);
-            ps.setLong(2, paymentId);
+            if (rejectReason == null || rejectReason.isBlank()) {
+                ps.setNull(2, Types.VARCHAR);
+            } else {
+                ps.setString(2, rejectReason.trim());
+            }
+            ps.setLong(3, paymentId);
             ps.executeUpdate();
         }
     }

@@ -196,6 +196,21 @@ body {
     text-align: center;
 }
 
+.error-box-left {
+    text-align: left;
+    line-height: 1.45;
+}
+
+.reject-reason-text {
+    margin-top: 6px;
+    padding: 6px 9px;
+    background: rgba(255, 255, 255, 0.72);
+    border-radius: 7px;
+    border: 1px solid #E5A0A0;
+    color: #6E1C1C;
+    word-break: break-word;
+}
+
 /* Статусы */
 .badge {
     display: inline-block;
@@ -209,6 +224,7 @@ body {
 .badge-PAID      { background: #C2EBD0; color: #195E35; }
 .badge-COMPLETED { background: #FDE6B0; color: #8A5A00; }
 .badge-REVIEW    { background: #FBE094; color: #7C4D00; border: 1px dashed #B87D14; }
+.badge-REJECTED  { background: #FAD4D4; color: #8F2424; border: 1px dashed #C74444; }
 .badge-CANCELLED { background: #F8CACA; color: #8F2424; }
 .badge-TRIAL     { background: #E5D0F5; color: #5B2482; }
 
@@ -332,6 +348,7 @@ body {
 }
 
 .nav-item {
+    position: relative;
     display: flex;
     align-items: center;
     gap: 12px;
@@ -352,6 +369,29 @@ body {
 .nav-item.active {
     background: var(--surface-deep);
     border-color: var(--primary);
+}
+
+.nav-badge {
+    margin-left: auto;
+    min-width: 21px;
+    height: 21px;
+    padding: 0 6px;
+    border-radius: 99px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 11.5px;
+    font-weight: 700;
+    color: var(--white);
+    background: var(--cancelled);
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.18);
+    flex-shrink: 0;
+}
+.nav-badge.is-sunday {
+    background: #D9820B;
+}
+.nav-badge.is-overdue {
+    background: var(--cancelled);
 }
 
 .nav-icon {
@@ -439,6 +479,71 @@ body {
     align-items: center;
     gap: 10px;
     flex-wrap: wrap;
+}
+
+/* Баннер-уведомление директору о выплате зарплат */
+.director-banner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    padding: 10px 26px;
+    border-bottom: 1.5px solid var(--border-soft);
+    font-size: 13.5px;
+    line-height: 1.4;
+}
+.director-banner.is-sunday {
+    background: #FFF6DD;
+    border-bottom-color: #E3B64B;
+    color: #6B4500;
+}
+.director-banner.is-overdue {
+    background: #FDECEC;
+    border-bottom-color: #DE8A8A;
+    color: #7A1F1F;
+}
+
+.director-banner-text {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+}
+
+.banner-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    flex-shrink: 0;
+    background: currentColor;
+}
+
+.banner-meta {
+    margin-left: 8px;
+    opacity: 0.9;
+    white-space: nowrap;
+}
+
+.director-banner-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+}
+
+.banner-close {
+    background: none;
+    border: none;
+    color: inherit;
+    font-size: 16px;
+    cursor: pointer;
+    padding: 4px 7px;
+    border-radius: 6px;
+    opacity: 0.75;
+}
+.banner-close:hover {
+    background: rgba(0, 0, 0, 0.08);
+    opacity: 1;
 }
 
 .main-content {
@@ -910,6 +1015,128 @@ body {
     padding: 24px !important;
 }
 
+/* Причины отклонения чеков и уведомления о зарплатах */
+.status-cell-stack,
+.tutor-cell-stack {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+}
+
+.reject-reason-note {
+    font-size: 12px;
+    color: #7D2626;
+    background: #FDECEC;
+    border: 1px solid #E5A5A5;
+    border-radius: 7px;
+    padding: 4px 8px;
+    max-width: 260px;
+    line-height: 1.35;
+    word-break: break-word;
+}
+
+.rejected-payments-box {
+    background: #FEF1F1;
+    border: 1.5px solid #D97A7A;
+    border-radius: 14px;
+    padding: 14px 16px;
+    margin-bottom: 24px;
+}
+
+.rejected-payments-title {
+    font-size: 15px;
+    font-weight: 700;
+    color: #8F2424;
+    margin-bottom: 10px;
+}
+
+.rejected-payments-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.rejected-payment-item {
+    background: var(--white);
+    border: 1px solid #E5A5A5;
+    border-radius: 10px;
+    padding: 10px 12px;
+    font-size: 13.5px;
+    line-height: 1.45;
+}
+
+.rejected-payment-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+    color: var(--primary);
+    margin-bottom: 4px;
+}
+
+.rejected-payment-reason {
+    color: #7D2626;
+    word-break: break-word;
+}
+
+.salary-alert-box {
+    border-radius: 14px;
+    padding: 14px 18px;
+    margin-bottom: 20px;
+    border: 1.5px solid var(--border);
+    line-height: 1.45;
+}
+.salary-alert-box.is-sunday {
+    background: #FFF6DD;
+    border-color: #E3B64B;
+    color: #6B4500;
+}
+.salary-alert-box.is-overdue {
+    background: #FDECEC;
+    border-color: #D97A7A;
+    color: #7A1F1F;
+}
+
+.salary-alert-title {
+    font-size: 15.5px;
+    font-weight: 700;
+    margin-bottom: 4px;
+}
+
+.salary-alert-desc {
+    font-size: 14px;
+    margin-bottom: 4px;
+}
+
+.salary-alert-meta {
+    font-size: 13.5px;
+}
+
+.row-salary-due td {
+    background: #FFF7F7;
+}
+
+.salary-due-tag {
+    display: inline-block;
+    font-size: 11.5px;
+    font-weight: 700;
+    padding: 2px 8px;
+    border-radius: 6px;
+    white-space: nowrap;
+}
+.salary-due-tag.is-overdue {
+    background: #FAD4D4;
+    color: #8F2424;
+    border: 1px solid #D97A7A;
+}
+.salary-due-tag.is-sunday {
+    background: #FDE6B0;
+    color: #7C4D00;
+    border: 1px solid #DFB04A;
+}
+
 /* Модальные окна */
 .modal-overlay {
     position: fixed;
@@ -1323,8 +1550,31 @@ body {
         border-radius: 14px;
     }
 
-    .nav-item > span:not(.nav-icon) {
+    .nav-item > span:not(.nav-icon):not(.nav-badge) {
         display: none;
+    }
+
+    .nav-badge {
+        position: absolute;
+        top: 4px;
+        right: 10px;
+        margin-left: 0;
+        min-width: 18px;
+        height: 18px;
+        padding: 0 5px;
+        font-size: 10.5px;
+    }
+
+    .director-banner {
+        padding: 10px 14px;
+        flex-wrap: wrap;
+        gap: 10px;
+    }
+
+    .banner-meta {
+        display: block;
+        margin-left: 0;
+        margin-top: 2px;
     }
 
     .nav-icon {
@@ -1448,6 +1698,21 @@ body {
         display: none;
     }
 
+    .status-cell-stack,
+    .tutor-cell-stack {
+        align-items: flex-end;
+        text-align: right;
+    }
+
+    .row-salary-due td {
+        background: transparent;
+    }
+
+    .data-table tr.row-salary-due {
+        background: #FFF5F5;
+        border-color: #D97A7A;
+    }
+
     .stat-card {
         padding: 15px 14px;
     }
@@ -1494,6 +1759,15 @@ body {
     .filter-select {
         width: 100%;
         white-space: normal;
+    }
+
+    .director-banner-actions {
+        width: 100%;
+        justify-content: space-between;
+    }
+
+    .director-banner-actions .btn {
+        flex: 1;
     }
 
     .table-actions {

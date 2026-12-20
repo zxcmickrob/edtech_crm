@@ -1,7 +1,9 @@
 window.appState = {
     user: null,
     page: 'calendar',
-    tutors: []
+    tutors: [],
+    salaryReminder: null,
+    reminderDismissed: false
 };
 
 const DAY_NAMES = ['', 'ПН', 'ВТ', 'СР', 'ЧТ', 'ПТ', 'СБ', 'ВС'];
@@ -99,11 +101,17 @@ function renderSidebar() {
         ];
     }
 
+    const rem = appState.salaryReminder;
+    const showSalaryBadge = role === 'DIRECTOR' && rem && rem.shouldNotify && rem.tutorsToPayCount > 0;
+
     const nav = document.getElementById('sidebar-nav');
     nav.innerHTML = items.map(it => `
         <button type="button" class="nav-item ${appState.page === it.id ? 'active' : ''}" data-page="${it.id}" title="${it.label}">
             <span class="nav-icon">${it.icon}</span>
             <span>${it.label}</span>
+            ${it.id === 'salaries' && showSalaryBadge
+                ? `<span class="nav-badge ${rem.hasPrevWeekUnpaid ? 'is-overdue' : 'is-sunday'}" title="${escapeHtml(rem.reason || 'Напоминание о выплате зарплат')}">${rem.tutorsToPayCount}</span>`
+                : ''}
         </button>
     `).join('');
 
@@ -117,9 +125,64 @@ function renderSidebar() {
     document.getElementById('user-role').textContent = ROLE_LABELS[u.role] || u.role;
 }
 
+function renderDirectorBanner() {
+    const banner = document.getElementById('director-banner');
+    if (!banner) return;
+
+    const rem = appState.salaryReminder;
+    const isDirector = appState.user && appState.user.role === 'DIRECTOR';
+    if (!isDirector || !rem || !rem.shouldNotify || appState.reminderDismissed || appState.page === 'salaries') {
+        banner.classList.add('hidden');
+        banner.innerHTML = '';
+        return;
+    }
+
+    const levelClass = rem.hasPrevWeekUnpaid ? 'is-overdue' : 'is-sunday';
+    banner.className = `director-banner ${levelClass}`;
+    banner.innerHTML = `
+        <div class="director-banner-text">
+            <span class="banner-dot"></span>
+            <div>
+                <b>${escapeHtml(rem.reason)}</b>
+                <span class="banner-meta">К выплате: ${formatMoney(rem.totalUnpaidAmount)} (${rem.tutorsToPayCount} преп.)</span>
+            </div>
+        </div>
+        <div class="director-banner-actions">
+            <button type="button" class="btn btn-sm btn-primary" id="banner-go-salaries">Перейти к зарплатам</button>
+            <button type="button" class="banner-close" id="banner-dismiss" title="Скрыть напоминание">✕</button>
+        </div>
+    `;
+
+    document.getElementById('banner-go-salaries').onclick = () => navigate('salaries');
+    document.getElementById('banner-dismiss').onclick = () => {
+        appState.reminderDismissed = true;
+        renderDirectorBanner();
+    };
+}
+
+async function refreshDirectorReminder() {
+    if (!appState.user || appState.user.role !== 'DIRECTOR') {
+        appState.salaryReminder = null;
+        renderDirectorBanner();
+        return;
+    }
+    try {
+        const rem = await api.get('/api/finance/reminders');
+        appState.salaryReminder = rem;
+        if (!rem || !rem.shouldNotify) {
+            appState.reminderDismissed = false;
+        }
+        renderSidebar();
+        renderDirectorBanner();
+    } catch (err) {
+        // Не блокируем интерфейс, если уведомления временно недоступны
+    }
+}
+
 async function navigate(page) {
     appState.page = page;
     renderSidebar();
+    renderDirectorBanner();
     document.getElementById('topbar-actions').innerHTML = '';
 
     if (page === 'calendar' && typeof renderCalendar === 'function') {
@@ -140,12 +203,19 @@ async function navigate(page) {
 async function startApp(user) {
     appState.user = user;
     appState.tutors = [];
+    appState.salaryReminder = null;
+    appState.reminderDismissed = false;
     if (typeof calState !== 'undefined') calState.selectedTutorId = '';
     if (typeof studentsState !== 'undefined') {
         studentsState.tutorFilter = '';
     }
     if (user.role !== 'TUTOR') {
         appState.tutors = await api.get('/api/users?role=TUTOR');
+    }
+    if (user.role === 'DIRECTOR') {
+        await refreshDirectorReminder();
+    } else {
+        renderDirectorBanner();
     }
     document.getElementById('login-screen').classList.add('hidden');
     document.getElementById('app-shell').classList.remove('hidden');
@@ -179,6 +249,9 @@ document.addEventListener('DOMContentLoaded', async () => {
             // Игнорируем ошибку, если сессия уже истекла
         }
         appState.user = null;
+        appState.salaryReminder = null;
+        appState.reminderDismissed = false;
+        renderDirectorBanner();
         document.getElementById('password-input').value = '';
         document.getElementById('app-shell').classList.add('hidden');
         document.getElementById('login-screen').classList.remove('hidden');

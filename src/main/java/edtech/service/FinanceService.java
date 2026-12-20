@@ -45,6 +45,10 @@ public class FinanceService {
     }
 
     public void rejectPayment(Long paymentId) throws SQLException {
+        rejectPayment(paymentId, null);
+    }
+
+    public void rejectPayment(Long paymentId, String rejectReason) throws SQLException {
         Payment p = paymentDao.findById(paymentId);
         if (p == null) {
             throw new IllegalArgumentException("Платёж не найден");
@@ -52,8 +56,9 @@ public class FinanceService {
         if (!"PENDING".equals(p.getStatus())) {
             throw new IllegalArgumentException("Платёж уже обработан");
         }
+        String cleanReason = (rejectReason != null && !rejectReason.isBlank()) ? rejectReason.trim() : null;
         try (Connection conn = DbConfig.getConnection()) {
-            paymentDao.updateStatus(conn, paymentId, "REJECTED");
+            paymentDao.updateStatus(conn, paymentId, "REJECTED", cleanReason);
         }
     }
 

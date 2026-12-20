@@ -1,5 +1,6 @@
 package edtech.servlet;
 
+import edtech.dao.PaymentDao;
 import edtech.dao.PayoutDao;
 import edtech.model.Payout;
 import edtech.model.Role;
@@ -19,6 +20,7 @@ import java.util.Map;
 @WebServlet("/api/finance/*")
 public class FinanceServlet extends HttpServlet {
     private final PayoutDao payoutDao = new PayoutDao();
+    private final PaymentDao paymentDao = new PaymentDao();
     private final FinanceService financeService = new FinanceService();
 
     @Override
@@ -41,7 +43,8 @@ public class FinanceServlet extends HttpServlet {
 
                 JsonUtil.write(resp, HttpServletResponse.SC_OK, Map.of(
                         "stats", payoutDao.getTutorIncomeStats(current.getId(), from, to),
-                        "payouts", payoutDao.findHistory(current.getId())
+                        "payouts", payoutDao.findHistory(current.getId()),
+                        "rejectedPayments", paymentDao.findActiveRejectedByTutor(current.getId())
                 ));
             } else if ("/salaries".equals(path)) {
                 if (current.getRole() != Role.DIRECTOR) {
@@ -50,8 +53,15 @@ public class FinanceServlet extends HttpServlet {
                 }
                 JsonUtil.write(resp, HttpServletResponse.SC_OK, Map.of(
                         "salaries", payoutDao.getPendingSalaries(),
-                        "history", payoutDao.findHistory(null)
+                        "history", payoutDao.findHistory(null),
+                        "reminder", payoutDao.getSalaryReminder()
                 ));
+            } else if ("/reminders".equals(path)) {
+                if (current.getRole() != Role.DIRECTOR) {
+                    JsonUtil.writeError(resp, HttpServletResponse.SC_FORBIDDEN, "Только для директора");
+                    return;
+                }
+                JsonUtil.write(resp, HttpServletResponse.SC_OK, payoutDao.getSalaryReminder());
             } else {
                 JsonUtil.writeError(resp, HttpServletResponse.SC_NOT_FOUND, "Не найден");
             }

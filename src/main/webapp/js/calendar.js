@@ -36,6 +36,9 @@ function getLessonBadge(lesson) {
     if (lesson.status === 'COMPLETED' && lesson.paymentStatus === 'PENDING') {
         return { cls: 'badge-REVIEW', text: 'На проверке' };
     }
+    if (lesson.status === 'COMPLETED' && lesson.paymentStatus === 'REJECTED') {
+        return { cls: 'badge-REJECTED', text: 'Чек отклонён' };
+    }
     return {
         cls: `badge-${lesson.status}`,
         text: STATUS_LABELS[lesson.status] || lesson.status
@@ -548,8 +551,8 @@ function openReceiptModal(lesson, titleDate) {
         <div class="modal-info-card">
             <div class="modal-info-head">
                 <span>${studentTitle}</span>
-                <span class="badge ${alreadyPending ? 'badge-REVIEW' : 'badge-COMPLETED'}">
-                    ${alreadyPending ? 'Чек на проверке' : 'Ожидает оплаты'}
+                <span class="badge ${alreadyPending ? 'badge-REVIEW' : (wasRejected ? 'badge-REJECTED' : 'badge-COMPLETED')}">
+                    ${alreadyPending ? 'Чек на проверке' : (wasRejected ? 'Чек отклонён' : 'Ожидает оплаты')}
                 </span>
             </div>
             <div>Преподаватель: <b>${escapeHtml(lesson.tutorName)}</b></div>
@@ -563,7 +566,15 @@ function openReceiptModal(lesson, titleDate) {
                 <button type="button" class="btn btn-primary" onclick="closeModal()">Понятно</button>
             </div>
         ` : `
-            ${wasRejected ? '<div class="error-box">Предыдущий чек был отклонён директором. Загрузите корректный файл чека.</div>' : ''}
+            ${wasRejected ? `
+                <div class="error-box error-box-left">
+                    <div><b>Предыдущий чек был отклонён директором.</b></div>
+                    ${lesson.paymentRejectReason
+                        ? `<div class="reject-reason-text">Причина: ${escapeHtml(lesson.paymentRejectReason)}</div>`
+                        : ''}
+                    <div style="margin-top:4px;">Загрузите корректный файл чека.</div>
+                </div>
+            ` : ''}
             <form id="receipt-form" class="modal-section">
                 <div class="modal-section-title">Оплата занятия</div>
                 <div class="form-row">

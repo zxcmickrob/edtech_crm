@@ -8,12 +8,19 @@ import jakarta.servlet.ServletContextEvent;
 import jakarta.servlet.ServletContextListener;
 import jakarta.servlet.annotation.WebListener;
 
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.Statement;
+
 @WebListener
 public class AppLife implements ServletContextListener {
 
     @Override
     public void contextInitialized(ServletContextEvent sce) {
         try {
+            ensurePaymentsRejectReasonColumn();
+
             UserDao userDao = new UserDao();
             if (userDao.countAll() == 0) {
                 createUser(userDao, "director", "director123", "Директор", Role.DIRECTOR, null);
@@ -22,6 +29,25 @@ public class AppLife implements ServletContextListener {
             }
         } catch (Exception e) {
             e.printStackTrace();
+        }
+    }
+
+    private void ensurePaymentsRejectReasonColumn() throws Exception {
+        String checkSql = """
+                SELECT COUNT(*)
+                FROM INFORMATION_SCHEMA.COLUMNS
+                WHERE TABLE_SCHEMA = DATABASE()
+                  AND TABLE_NAME = 'payments'
+                  AND COLUMN_NAME = 'reject_reason'
+                """;
+        try (Connection conn = DbConfig.getConnection();
+             PreparedStatement ps = conn.prepareStatement(checkSql);
+             ResultSet rs = ps.executeQuery()) {
+            if (rs.next() && rs.getInt(1) == 0) {
+                try (Statement st = conn.createStatement()) {
+                    st.executeUpdate("ALTER TABLE payments ADD COLUMN reject_reason TEXT NULL AFTER status");
+                }
+            }
         }
     }
 

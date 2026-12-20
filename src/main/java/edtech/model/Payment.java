@@ -9,6 +9,7 @@ public class Payment {
     private BigDecimal amount;
     private String receiptPath;
     private String status;
+    private String rejectReason;
     private LocalDateTime uploadedAt;
 
     public Payment() {}
@@ -27,6 +28,9 @@ public class Payment {
 
     public String getStatus() { return status; }
     public void setStatus(String status) { this.status = status; }
+
+    public String getRejectReason() { return rejectReason; }
+    public void setRejectReason(String rejectReason) { this.rejectReason = rejectReason; }
 
     public LocalDateTime getUploadedAt() { return uploadedAt; }
     public void setUploadedAt(LocalDateTime uploadedAt) { this.uploadedAt = uploadedAt; }
